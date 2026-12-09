@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Janus · Pick a side</title>
+<meta name="description" content="Janus is a launchpad on Elysium where every coin joins the Bulls or the Bears.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <p class="eyebrow">Elysium launchpad</p>
+      <h1>Pick a <em>side.</em></h1>
+      <p class="lede">Launch a coin in one transaction. Back the Bulls or the Bears, pair it to HYPE or a tokenized stock, and watch the seam move.</p>
+    </div>
+    <div class="wrap faceoff" id="faceoff">
+      <a class="pane bull" href="launch.html?side=bull">
+        <div>
+          <span class="tag">▲ The Bulls</span>
+          <h2>Long the <em>future.</em></h2>
+          <p>Optimists, builders and believers. Pair with stocks and long tokens.</p>
+        </div>
+        <div>
+          <div class="stats"><div><b id="bull-vol">…</b><span>24h volume</span></div><div><b id="bull-count">…</b><span>Coins</span></div></div>
+          <span class="go">Launch as a Bull <i>→</i></span>
+        </div>
+      </a>
+      <div class="seam" aria-hidden="true"></div>
+      <div class="coin" aria-hidden="true"><div class="disc" id="disc">
+        <div class="face"><svg viewBox="0 0 32 32"><path d="M16 5l8 14H8z" fill="none" stroke="#26b5a2" stroke-width="1.6"/><path d="M8 23h16" stroke="#c9a961" stroke-width="1.2"/></svg></div>
+        <div class="face back"><svg viewBox="0 0 32 32"><path d="M16 27L8 13h16z" fill="none" stroke="#f0603a" stroke-width="1.6"/><path d="M8 9h16" stroke="#c9a961" stroke-width="1.2"/></svg></div>
+      </div></div>
+      <a class="pane bear" href="launch.html?side=bear">
+        <div>
+          <span class="tag">The Bears ▼</span>
+          <h2>Fade the <em>crowd.</em></h2>
+          <p>Skeptics and contrarians. A team and a rivalry, not a short.</p>
+        </div>
+        <div>
+          <div class="stats"><div><b id="bear-vol">…</b><span>24h volume</span></div><div><b id="bear-count">…</b><span>Coins</span></div></div>
+          <span class="go">Launch as a Bear <i>→</i></span>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <section class="section tight">
+    <div class="wrap reveal">
+      <div class="section-head">
+        <div><p class="eyebrow">The seam</p><h2>Who is winning <em>today</em></h2></div>
+        <p id="basis-note"></p>
+      </div>
+      <div class="balance">
+        <div class="bar-legend"><div><span class="bull-t">▲ Bulls</span><br><b id="share-bull">50%</b></div><div style="text-align:right"><span class="bear-t">Bears ▼</span><br><b id="share-bear">50%</b></div></div>
+        <div class="bar" aria-hidden="true"><i class="b" id="bar-b" style="flex-basis:50%"></i><i class="r" id="bar-r" style="flex-basis:50%"></i><span class="m" id="bar-m" style="left:50%"></span></div>
+        <p class="muted" style="margin:0;font-size:14px" id="bar-caption"></p>
+      </div>
+      <div class="metrics">
+        <div class="metric"><b id="m-coins">…</b><span>Janus coins</span></div>
+        <div class="metric"><b id="m-vol">…</b><span>24h volume</span></div>
+        <div class="metric"><b id="m-holders">…</b><span>Holders</span></div>
+        <div class="metric"><b id="m-mcap">…</b><span>Combined market cap</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap reveal">
+      <div class="section-head"><div><p class="eyebrow">How it works</p><h2>One transaction. <em>Two faces.</em></h2></div></div>
+      <div class="steps">
+        <div class="step"><div class="n">i</div><h3>Choose your side</h3><p>Every coin joins the Bulls or the Bears. It is a team and a story, written on the coin forever. Bear is a game, not a short.</p></div>
+        <div class="step"><div class="n">ii</div><h3>Pair it</h3><p>Pair with HYPE or any listed asset: tokenized stocks, 3x long tokens, KNTQ. Fees are paid in the asset you pick.</p></div>
+        <div class="step"><div class="n">iii</div><h3>Share the fees</h3><p>The creator side of every fee is split: 60% you, 30% holders, 10% Janus. Liquidity is locked for good and the supply has no owner.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section tight">
+    <div class="wrap reveal">
+      <div class="section-head"><div><p class="eyebrow">On the board</p><h2>Latest from each <em>side</em></h2></div><a class="btn" href="explore.html">Explore all</a></div>
+      <div class="cols">
+        <div><div class="col-head"><h3 class="bull-t">▲ Bulls</h3></div><div id="list-bull"></div></div>
+        <div><div class="col-head"><h3 class="bear-t">Bears ▼</h3></div><div id="list-bear"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section tight">
+    <div class="wrap reveal">
+      <div class="balance" id="open-ground"></div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap reveal">
+      <h2>Launch in <em>one transaction.</em></h2>
+      <a class="btn primary lg" href="launch.html">Launch a coin →</a>
+    </div>
+  </section>
+</main>
+<script type="module" src="js/home.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+[build]
+  publish = "site"
+
+# Montra's upload endpoints send no CORS headers, so the browser calls them through this same-origin rewrite.
+[[redirects]]
+  from = "/montra-api/*"
+  to = "https://api.montramarkets.xyz/:splat"
+  status = 200
+  force = true

@@ -1,0 +1,58 @@
+import { mountChrome, fmt, h, $, avatar, changeClass, MONTRA } from './common.js';
+import { janusCoins, stockLane } from './data.js';
+
+mountChrome('explore.html');
+
+const st = { tab: new URLSearchParams(location.search).get('tab') === 'lane' ? 'lane' : 'janus', sort: 'volume24hUsd', pair: 'all', coins: [], lane: null };
+const route = (k) => h('span', { class: 'pill ' + (k === 'holders' ? 'gold' : ''), text: { holders: 'Holders', creator: 'Creator', wallet: 'A wallet', splitter: 'Split' }[k] ?? 'n/a' });
+
+function jrow(c) {
+  return h('a', { class: 'row', href: 'coin.html?a=' + c.address, style: 'grid-template-columns:44px 1fr auto auto' },
+    avatar(c),
+    h('div', { class: 'nm' }, h('b', { text: c.symbol }), h('small', { text: c.name })),
+    h('div', { class: 'fig' }, h('span', { class: 'pill', text: c.quote.symbol.replace('xyz:', '') })),
+    h('div', { class: 'fig' }, fmt.usd(c.marketCapUsd), h('small', {}, fmt.usd(c.volume24hUsd) + ' vol · ', h('span', { class: changeClass(c.change24hPct), text: fmt.pct(c.change24hPct) }))),
+  );
+}
+function empty(side) {
+  const bull = side === 'bull';
+  return h('div', { class: 'empty' }, h('h3', { text: bull ? 'No Bulls yet' : 'No Bears yet' }), h('p', { text: 'Launch the first one.' }), h('a', { class: 'btn ' + side, href: 'launch.html?side=' + side, text: bull ? 'Launch a Bull' : 'Launch a Bear' }));
+}
+const keyOf = (c) => c[st.sort] ?? 0;
+
+function renderJanus() {
+  for (const side of ['bull', 'bear']) {
+    const list = st.coins.filter((c) => c.side === side).sort((a, b) => keyOf(b) - keyOf(a));
+    $('#n-' + side).textContent = list.length + (list.length === 1 ? ' coin' : ' coins');
+    $('#col-' + side).replaceChildren(...(list.length ? list.map(jrow) : [empty(side)]));
+  }
+}
+
+function renderChips() {
+  const box = $('#chips'); box.replaceChildren();
+  for (const c of [{ s: 'all', l: 'All stock and 3x' }, ...st.lane.quotes.map((q) => ({ s: q.symbol, l: q.symbol.replace('xyz:', '') }))]) {
+    box.append(h('button', { class: 'chip', type: 'button', 'aria-pressed': String(st.pair === c.s), text: c.l, onclick: () => { st.pair = c.s; renderChips(); renderLane(); } }));
+  }
+}
+function renderLane() {
+  const pool = st.pair === 'all' ? st.lane.quotes.flatMap((q) => q.tokens) : st.lane.quotes.find((q) => q.symbol === st.pair)?.tokens ?? [];
+  const rows = [...pool].sort((a, b) => keyOf(b) - keyOf(a)).slice(0, 50).map((t) => h('tr', {},
+    h('td', {}, h('div', { class: 'coincell' }, avatar(t), h('div', {}, h('a', { href: MONTRA + '/token/' + t.address, target: '_blank', rel: 'noopener noreferrer' }, h('b', { text: t.symbol })), h('small', { text: t.name })))),
+    h('td', { text: t.quote.symbol.replace('xyz:', '') }),
+    h('td', { class: 'n', text: fmt.usd(t.marketCapUsd) }), h('td', { class: 'n', text: fmt.usd(t.volume24hUsd) }),
+    h('td', { class: 'n ' + changeClass(t.change24hPct), text: fmt.pct(t.change24hPct) }), h('td', { class: 'n', text: fmt.int(t.holders) }), h('td', {}, route(t.recipientKind))));
+  $('#rows').replaceChildren(...(rows.length ? rows : [h('tr', {}, h('td', { colspan: '7', class: 'muted', text: 'No markets found.' }))]));
+  $('#lane-note').textContent = `Live from Montra. ${st.lane.active} of ${fmt.int(st.lane.markets)} stock and 3x markets traded in the last day. Rows link to Montra.`;
+}
+
+function show() {
+  $('#view-janus').hidden = st.tab !== 'janus'; $('#view-lane').hidden = st.tab !== 'lane';
+  $('#tab-janus').setAttribute('aria-selected', st.tab === 'janus'); $('#tab-lane').setAttribute('aria-selected', st.tab === 'lane');
+}
+$('#tab-janus').onclick = () => { st.tab = 'janus'; show(); };
+$('#tab-lane').onclick = () => { st.tab = 'lane'; show(); };
+$('#sort').onchange = (e) => { st.sort = e.target.value; renderJanus(); if (st.lane) renderLane(); };
+show();
+
+janusCoins().then((c) => { st.coins = c; renderJanus(); }).catch((e) => { console.error(e); $('#col-bull').replaceChildren(h('p', { class: 'muted', text: 'Live data is unavailable right now.' })); });
+stockLane().then((l) => { st.lane = l; renderChips(); renderLane(); }).catch(console.error);
