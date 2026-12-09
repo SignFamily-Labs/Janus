@@ -25,15 +25,15 @@ function chart(box, candles, d, color) {
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': 'Price chart' });
   for (let i = 0; i < 3; i++) { // recessive grid + y labels (text in text ink, not series colour)
     const v = lo + ((hi - lo) * i) / 2, yy = y(v);
-    svg.append(el('line', { x1: L, x2: W - R, y1: yy, y2: yy, stroke: 'rgba(236,229,214,.08)', 'stroke-width': 1 }));
-    const tx = el('text', { x: W - R + 8, y: yy + 4, fill: '#7d796f', 'font-size': 11, 'font-family': 'ui-monospace,Menlo,monospace' }); tx.textContent = fmt.usd(v); svg.append(tx);
+    svg.append(el('line', { x1: L, x2: W - R, y1: yy, y2: yy, stroke: 'rgba(29,34,196,.12)', 'stroke-width': 1 }));
+    const tx = el('text', { x: W - R + 8, y: yy + 4, fill: '#7377b8', 'font-size': 11, 'font-family': 'ui-monospace,Menlo,monospace' }); tx.textContent = fmt.usd(v); svg.append(tx);
   }
   const line = pts.map((p, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p.v).toFixed(1)).join(' ');
   const gid = 'g' + Math.random().toString(36).slice(2, 7);
   const defs = el('defs', {}); const lg = el('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 });
   lg.append(el('stop', { offset: '0%', 'stop-color': color, 'stop-opacity': 0.22 }), el('stop', { offset: '100%', 'stop-color': color, 'stop-opacity': 0 })); defs.append(lg); svg.append(defs);
   svg.append(el('path', { d: line + ` L${x(pts.length - 1)} ${H - B} L${x(0)} ${H - B} Z`, fill: `url(#${gid})` }), el('path', { d: line, fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' }));
-  const cross = el('line', { y1: T, y2: H - B, stroke: 'rgba(236,229,214,.3)', 'stroke-width': 1, opacity: 0 }); const dot = el('circle', { r: 4.5, fill: color, stroke: '#111113', 'stroke-width': 2, opacity: 0 });
+  const cross = el('line', { y1: T, y2: H - B, stroke: 'rgba(29,34,196,.35)', 'stroke-width': 1, opacity: 0 }); const dot = el('circle', { r: 4.5, fill: color, stroke: '#f3eedb', 'stroke-width': 2, opacity: 0 });
   svg.append(cross, dot);
   const tip = h('div', { class: 'tip' }); box.append(svg, tip);
   svg.addEventListener('pointermove', (e) => {
@@ -48,7 +48,7 @@ function chart(box, candles, d, color) {
 
 function feeCard(d) {
   const card = h('div', { class: 'card' }, h('h3', { text: 'Where the fees go' }));
-  const label = (a) => (a.toLowerCase() === addr ? ['Holders', '#7d9bb5'] : site.treasury && a.toLowerCase() === site.treasury.toLowerCase() ? ['Janus', '#c9a961'] : a.toLowerCase() === d.creator?.toLowerCase() ? ['Creator', '#ece5d6'] : [fmt.short(a), '#8c877c']);
+  const label = (a) => (a.toLowerCase() === addr ? ['Holders', '#aeb0ee'] : site.treasury && a.toLowerCase() === site.treasury.toLowerCase() ? ['Janus', '#0f137a'] : a.toLowerCase() === d.creator?.toLowerCase() ? ['Creator', '#4f54e6'] : [fmt.short(a), '#cfc6a4']);
   const s = d.splitter;
   if (s?.recipients?.length) {
     const parts = s.recipients.map((a, i) => ({ share: s.shares[i], ...Object.fromEntries([['name', label(a)[0]], ['color', label(a)[1]]]) }));
@@ -65,7 +65,7 @@ async function main() {
   const [d, trades, holders] = await Promise.all([get('/api/tokens/' + addr), get(`/api/tokens/${addr}/trades?limit=12`).catch(() => ({ trades: [] })), get(`/api/tokens/${addr}/holders?limit=8`).catch(() => ({ holders: [] }))]);
   document.title = `${d.symbol} · Janus`;
   const side = parseSide(d.description);
-  const color = side === 'bear' ? '#f0603a' : side === 'bull' ? '#26b5a2' : '#c9a961';
+  const color = side === 'bear' ? '#e4521f' : side === 'bull' ? '#1d22c4' : '#7377b8';
   const dec = d.quote.decimals;
 
   const range = { cur: '1h' };

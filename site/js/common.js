@@ -66,7 +66,7 @@ export function sideBadge(side) {
   return h('span', { class: 'badge none', text: 'No side' });
 }
 
-const MARK = `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14.5" fill="none" stroke="#c9a961" stroke-width="1.2"/><path d="M16 1.5a14.5 14.5 0 0 0 0 29z" fill="#ece5d6"/><path d="M16 1.5v29" stroke="#c9a961" stroke-width="1.2"/></svg>`;
+const MARK = `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 2a14 14 0 0 0 0 28z" fill="currentColor"/></svg>`;
 export const markSVG = () => { const t = document.createElement('template'); t.innerHTML = MARK; return t.content.firstChild; };
 
 // Wallet (silent by default; only prompts when the user clicks Connect).
@@ -91,7 +91,7 @@ export const wallet = {
 export function mountChrome(active) {
   if (!document.querySelector('link[rel=icon]')) document.head.append(h('link', { rel: 'icon', href: 'favicon.svg', type: 'image/svg+xml' }));
   const ph = document.querySelector('.pagehead');
-  if (ph) import('./coin-mark.js').then(({ coinFace }) => { const d = h('div', { class: 'ph-coin', 'aria-hidden': 'true' }); d.append(coinFace(ph.dataset.face)); ph.append(d); });
+  if (ph) import('./halftone.js').then(({ halftone }) => halftone(ph, 'right'));
   const nav = [['explore.html', 'Explore'], ['launch.html', 'Launch'], ['me.html', 'My coins'], ['rules.html', 'Rules']];
   const top = h('header', { class: 'top' }, h('div', { class: 'wrap' },
     h('a', { class: 'brand', href: 'index.html', 'aria-label': 'Janus home' }, markSVG(), 'JANUS'),

@@ -4,7 +4,7 @@
 let uid = 0;
 function face(side) {
   const bull = side === 'bull';
-  const c = bull ? '#26b5a2' : '#f0603a';
+  const c = bull ? '#f3eedb' : '#ff6a33';
   const id = side + (++uid);
   const word = bull ? 'TAVRVS' : 'VRSVS';
   const ring = bull ? '· IANVS BIFRONS · ELYSIVM · MMXXVI · TAVRVS ' : '· IANVS BIFRONS · ELYSIVM · MMXXVI · VRSVS ';
@@ -20,21 +20,21 @@ function face(side) {
   const wordY = bull ? 270 : 142;
   return `<svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <defs>
-  <radialGradient id="fd-${id}" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="#3a3122"/><stop offset=".55" stop-color="#1b1712"/><stop offset="1" stop-color="#0c0b09"/></radialGradient>
-  <linearGradient id="rm-${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1d892"/><stop offset=".45" stop-color="#b8924a"/><stop offset="1" stop-color="#6e5527"/></linearGradient>
+  <radialGradient id="fd-${id}" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="#2c32e0"/><stop offset=".6" stop-color="#1d22c4"/><stop offset="1" stop-color="#11158c"/></radialGradient>
+  <linearGradient id="rm-${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbf7e9"/><stop offset=".5" stop-color="#e9e1c4"/><stop offset="1" stop-color="#c9bf98"/></linearGradient>
   <linearGradient id="gl-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".34"/><stop offset="1" stop-color="${c}" stop-opacity=".06"/></linearGradient>
   <linearGradient id="sh-${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/></linearGradient>
   <path id="tp-${id}" d="M200 200 m-157 0 a157 157 0 1 1 314 0 a157 157 0 1 1 -314 0"/>
 </defs>
 <circle cx="200" cy="200" r="200" fill="url(#rm-${id})"/>
-<path d="${ticks}" stroke="#4d3c1c" stroke-width="2"/>
+<path d="${ticks}" stroke="#1d22c4" stroke-width="2"/>
 <circle cx="200" cy="200" r="188" fill="url(#fd-${id})" stroke="url(#rm-${id})" stroke-width="3"/>
-<circle cx="200" cy="200" r="176" fill="none" stroke="#c9a961" stroke-opacity=".45" stroke-width="1"/>
-<text font-family="Iowan Old Style,Palatino,Georgia,serif" font-size="17" letter-spacing="5.2" fill="#d9bd78"><textPath href="#tp-${id}" textLength="972" lengthAdjust="spacing">${ring}</textPath></text>
-<circle cx="200" cy="200" r="138" fill="none" stroke="#c9a961" stroke-opacity=".55" stroke-width="1"/>
-<circle cx="200" cy="200" r="132" fill="none" stroke="#c9a961" stroke-opacity=".2" stroke-width="6" stroke-dasharray="1 5"/>
+<circle cx="200" cy="200" r="176" fill="none" stroke="#f3eedb" stroke-opacity=".45" stroke-width="1"/>
+<text font-family="Iowan Old Style,Palatino,Georgia,serif" font-size="17" letter-spacing="5.2" fill="#f3eedb"><textPath href="#tp-${id}" textLength="972" lengthAdjust="spacing">${ring}</textPath></text>
+<circle cx="200" cy="200" r="138" fill="none" stroke="#f3eedb" stroke-opacity=".55" stroke-width="1"/>
+<circle cx="200" cy="200" r="132" fill="none" stroke="#f3eedb" stroke-opacity=".2" stroke-width="6" stroke-dasharray="1 5"/>
 ${glyph}
-<text x="200" y="${wordY}" text-anchor="middle" font-family="Iowan Old Style,Palatino,Georgia,serif" font-size="20" letter-spacing="8" fill="#ece5d6" fill-opacity=".85">${word}</text>
+<text x="200" y="${wordY}" text-anchor="middle" font-family="Iowan Old Style,Palatino,Georgia,serif" font-size="20" letter-spacing="8" fill="#f3eedb" fill-opacity=".85">${word}</text>
 <circle cx="200" cy="200" r="188" fill="url(#sh-${id})"/>
 </svg>`;
 }

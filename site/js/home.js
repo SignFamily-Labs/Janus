@@ -1,22 +1,32 @@
-import { mountChrome, reveal, countUp, fmt, h, $, avatar, changeClass, get } from './common.js';
+import { mountChrome, reveal, countUp, fmt, h, $, $$, avatar, changeClass, get, markSVG } from './common.js';
 import { janusCoins, totals, balance, stockLane } from './data.js';
-import { janusCoin } from './coin-mark.js';
 import { ticker } from './ticker.js';
+import { halftone } from './halftone.js';
 
 mountChrome('index.html');
 reveal();
+halftone($('#hero'), 'pair');
+halftone($('#band'), 'center', { gap: 6 });
+halftone($('#panel'), 'strip', { gap: 4 });
 ticker($('#ticker-track'));
+$('#glyph').append(markSVG());
+$('#panel-logo').append(markSVG());
+$('#board-sub').textContent = 'Live from Elysium · ' + new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
-// The coin turns on its own; hovering a side turns that face to you.
-const coin = janusCoin();
-$('#coinstage').append(coin);
-for (const a of document.querySelectorAll('.arena .side')) {
-  a.addEventListener('pointerenter', () => { coin.spin(a.dataset.side); $('#arena').dataset.lean = a.dataset.side; });
-  a.addEventListener('pointerleave', () => { coin.spin(null); delete $('#arena').dataset.lean; });
-  a.addEventListener('focus', () => coin.spin(a.dataset.side));
-  a.addEventListener('blur', () => coin.spin(null));
-}
-$('#arena').addEventListener('pointermove', (e) => { const r = e.currentTarget.getBoundingClientRect(); coin.tilt(((e.clientY - r.top) / r.height - 0.5) * -14); });
+// Paste an address to jump to a coin.
+$('#find').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  const v = e.target.value.trim().toLowerCase();
+  location.href = /^0x[0-9a-f]{40}$/.test(v) ? 'coin.html?a=' + v : 'explore.html';
+});
+
+// Both / Bulls / Bears filter.
+for (const b of $$('.seg button')) b.addEventListener('click', () => {
+  for (const x of $$('.seg button')) x.classList.toggle('on', x === b);
+  const show = b.dataset.show;
+  for (const c of $$('#board [data-col]')) c.hidden = show !== 'both' && c.dataset.col !== show;
+  $('#board').style.gridTemplateColumns = show === 'both' ? '' : '1fr';
+});
 
 const n = (x) => fmt.int(Math.round(x));
 
@@ -32,21 +42,17 @@ function emptyCol(side) {
   return h('a', { class: 'claim ' + side, href: 'launch.html?side=' + side },
     h('span', { class: 'claim-k', text: 'Unclaimed' }),
     h('b', { text: bull ? 'No Bull has launched yet.' : 'No Bear has launched yet.' }),
-    h('span', { text: bull ? 'The first Bull takes the whole side.' : 'The first Bear takes the whole side.' }),
+    h('span', { text: 'The first one takes the whole side.' }),
     h('span', { class: 'go', text: (bull ? 'Launch the first Bull' : 'Launch the first Bear') + ' →' }));
 }
 
 async function janus() {
   const coins = await janusCoins();
   const t = totals(coins);
-  countUp($('#bull-vol'), t.bull.vol, fmt.usd); countUp($('#bear-vol'), t.bear.vol, fmt.usd);
-  $('#bull-count').textContent = t.bull.count; $('#bear-count').textContent = t.bear.count;
   countUp($('#e-janus'), t.bull.count + t.bear.count, n);
   const b = balance(t), lone = (t.bull.count === 0) !== (t.bear.count === 0);
   const pb = lone ? (t.bull.count ? 100 : 0) : Math.round(b.share * 100);
-  requestAnimationFrame(() => {
-    $('#bar-b').style.flexBasis = pb + '%'; $('#bar-r').style.flexBasis = 100 - pb + '%'; $('#bar-m').style.left = pb + '%';
-  });
+  requestAnimationFrame(() => { $('#bar-b').style.flexBasis = pb + '%'; $('#bar-r').style.flexBasis = 100 - pb + '%'; $('#bar-m').style.left = pb + '%'; });
   $('#share-bull').textContent = pb + '%'; $('#share-bear').textContent = 100 - pb + '%';
   $('#bar-caption').textContent = lone
     ? `Only the ${t.bull.count ? 'Bulls have' : 'Bears have'} shown up, so they hold the whole seam. One ${t.bull.count ? 'Bear' : 'Bull'} launch changes that.`
@@ -69,14 +75,14 @@ async function openGround() {
   const lane = await stockLane();
   const share = lane.montraVol ? (lane.vol / lane.montraVol) * 100 : 0;
   $('#open-ground').replaceChildren(h('div', { class: 'ground' },
-    h('div', { class: 'ground-num' }, h('b', { text: String(lane.active) }), h('span', { text: 'of ' + fmt.int(lane.markets) })),
+    h('div', { class: 'ground-num' }, h('b', { text: String(lane.active) }), h('span', { text: 'of ' + fmt.int(lane.markets) + ' traded today' })),
     h('div', {},
       h('p', { class: 'eyebrow', text: 'Open ground' }),
       h('h2', {}, 'Stock and 3x pairs are ', h('em', { text: 'wide open.' })),
       h('p', { class: 'lede', text: `Montra lists ${fmt.int(lane.markets)} coins paired to tokenized stocks and 3x long tokens. Only ${lane.active} traded in the last day, ${share.toFixed(1)}% of Elysium's ${fmt.usd(lane.montraVol)} in daily volume. That is the room Janus is built to fill.` }),
-      h('a', { class: 'btn', href: 'explore.html?tab=lane', text: 'See the stock and 3x markets' }))));
+      h('a', { class: 'btn', href: 'explore.html?tab=lane' }, h('span', { text: 'See the stock and 3x markets' }), h('i', { class: 'arr', text: '→' })))));
 }
 
 janus().catch((e) => { console.error(e); $('#bar-caption').textContent = 'Live data is unavailable right now.'; });
-elysium().catch((e) => { console.error(e); $('.live').remove(); });
+elysium().catch((e) => { console.error(e); $('.stats4').remove(); });
 openGround().catch((e) => { console.error(e); $('#open-ground').remove(); });

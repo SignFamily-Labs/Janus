@@ -3,13 +3,13 @@ mountChrome('rules.html');
 
 // Montra's published tiers (docs, Fees): percent of volume. creator = creator side before / after the LP line.
 const TIERS = { 1: { creator: [0.6, 0.5], lp: 0.1 }, 2: { creator: [1.6, 1.3], lp: 0.3 }, 3: { creator: [2.6, 2.1], lp: 0.5 }, 5: { creator: [4.6, 3.6], lp: 1 }, 10: { creator: [9.6, 8.6], lp: 1 } };
-const SPLIT = [['Janus', 0.1, '#c9a961'], ['Creator', 0.6, '#ece5d6'], ['Holders', 0.3, '#7d9bb5']];
+const SPLIT = [['Janus', 0.1, '#0f137a'], ['Creator', 0.6, '#4f54e6'], ['Holders', 0.3, '#aeb0ee']];
 const st = { tier: 2, past: 0 };
 
 function render() {
   const t = TIERS[st.tier], amt = Math.max(0, parseFloat($('#amt').value) || 0);
   const creator = t.creator[st.past], lp = st.past ? t.lp : 0;
-  const rows = [['Montra protocol', 0.4, '#8c877c'], ...(lp ? [['Liquidity providers', lp, '#5b5a56']] : []), ...SPLIT.map(([n, s, c]) => [n + ' (' + s * 100 + '% of creator side)', creator * s, c])];
+  const rows = [['Montra protocol', 0.4, '#cfc6a4'], ...(lp ? [['Liquidity providers', lp, '#a39b7c']] : []), ...SPLIT.map(([n, s, c]) => [n + ' (' + s * 100 + '% of creator side)', creator * s, c])];
   const total = st.tier;
   const usd = (p) => '$' + ((amt * p) / 100).toFixed(2);
   $('#out').replaceChildren(
