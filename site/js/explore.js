@@ -1,22 +1,26 @@
 import { mountChrome, fmt, h, $, avatar, changeClass, MONTRA } from './common.js';
 import { janusCoins, stockLane } from './data.js';
+import { ticker } from './ticker.js';
 
 mountChrome('explore.html');
+ticker($('#ticker-track'));
 
 const st = { tab: new URLSearchParams(location.search).get('tab') === 'lane' ? 'lane' : 'janus', sort: 'volume24hUsd', pair: 'all', coins: [], lane: null };
 const route = (k) => h('span', { class: 'pill ' + (k === 'holders' ? 'gold' : ''), text: { holders: 'Holders', creator: 'Creator', wallet: 'A wallet', splitter: 'Split' }[k] ?? 'n/a' });
 
 function jrow(c) {
-  return h('a', { class: 'row', href: 'coin.html?a=' + c.address, style: 'grid-template-columns:44px 1fr auto auto' },
-    avatar(c),
-    h('div', { class: 'nm' }, h('b', { text: c.symbol }), h('small', { text: c.name })),
-    h('div', { class: 'fig' }, h('span', { class: 'pill', text: c.quote.symbol.replace('xyz:', '') })),
-    h('div', { class: 'fig' }, fmt.usd(c.marketCapUsd), h('small', {}, fmt.usd(c.volume24hUsd) + ' vol · ', h('span', { class: changeClass(c.change24hPct), text: fmt.pct(c.change24hPct) }))),
+  const ch = c.change24hPct;
+  return h('a', { class: 'tile ' + c.side, href: 'coin.html?a=' + c.address },
+    h('div', { class: 'tile-top' }, avatar(c, 48), h('div', { class: 'nm' }, h('b', { text: c.symbol }), h('small', { text: c.name })), h('span', { class: 'pill', text: c.quote.symbol.replace('xyz:', '') })),
+    h('div', { class: 'tile-fig' }, h('b', { text: fmt.usd(c.marketCapUsd) }), h('span', { class: changeClass(ch), text: ch == null ? 'No trades yet' : fmt.pct(ch) + ' 24h' })),
+    h('div', { class: 'tile-meta' }, h('span', { text: fmt.usd(c.volume24hUsd) + ' vol' }), h('span', { text: fmt.int(c.holders) + ' holders' }), h('span', { text: fmt.ago(c.launchedAt) })),
   );
 }
 function empty(side) {
   const bull = side === 'bull';
-  return h('div', { class: 'empty' }, h('h3', { text: bull ? 'No Bulls yet' : 'No Bears yet' }), h('p', { text: 'Launch the first one.' }), h('a', { class: 'btn ' + side, href: 'launch.html?side=' + side, text: bull ? 'Launch a Bull' : 'Launch a Bear' }));
+  return h('a', { class: 'claim ' + side, href: 'launch.html?side=' + side },
+    h('span', { class: 'claim-k', text: 'Unclaimed' }), h('b', { text: bull ? 'No Bull has launched yet.' : 'No Bear has launched yet.' }),
+    h('span', { text: 'The first one takes the whole side.' }), h('span', { class: 'go', text: (bull ? 'Launch the first Bull' : 'Launch the first Bear') + ' →' }));
 }
 const keyOf = (c) => c[st.sort] ?? 0;
 

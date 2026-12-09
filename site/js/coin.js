@@ -80,13 +80,13 @@ async function main() {
   const grad = d.graduation?.progressBps ?? 0;
 
   app.replaceChildren(
-    h('div', { class: 'coinhead' }, avatar(d, 76),
+    h('div', { class: 'coinhead', 'data-side': side ?? 'none' }, avatar(d, 76),
       h('div', {}, h('h1', { text: d.name }), h('div', { class: 'meta' }, h('span', { class: 'mono', text: '$' + d.symbol }), sideBadge(side), h('span', { class: 'pill', text: 'Paired with ' + d.quote.symbol.replace('xyz:', '') }), h('span', { class: 'muted', style: 'font-size:13px', text: 'Launched ' + fmt.ago(d.launchedAt) }))),
       h('div', { class: 'cta' }, h('a', { class: 'btn primary', href: `${MONTRA}/token/${addr}`, target: '_blank', rel: 'noopener noreferrer', text: 'Trade on Montra ↗' }))),
     h('div', { class: 'cgrid' },
       h('div', { class: 'stack' },
         h('div', { class: 'card' }, h('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px;margin-bottom:6px' },
-          h('div', {}, h('div', { class: 'mono', style: 'font-size:34px;letter-spacing:-.02em', text: d.priceUsd != null ? (d.priceUsd < 0.01 ? '$' + d.priceUsd.toPrecision(3) : fmt.usd(d.priceUsd)) : 'n/a' }), h('span', { class: changeClass(d.change24hPct), text: fmt.pct(d.change24hPct) + ' 24h' })), rangeBar), box),
+          h('div', {}, h('div', { class: 'mono', style: 'font-size:34px;letter-spacing:-.02em', text: d.priceUsd != null ? (d.priceUsd < 0.01 ? '$' + d.priceUsd.toPrecision(3) : fmt.usd(d.priceUsd)) : 'n/a' }), h('span', { class: changeClass(d.change24hPct), text: d.change24hPct == null ? 'No trades in 24h' : fmt.pct(d.change24hPct) + ' 24h' })), rangeBar), box),
         h('div', { class: 'card' }, h('h3', { text: 'Recent trades' }), trades.trades.length ? h('div', { class: 'tablewrap', style: 'border:0;background:none' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', { text: 'Side' }), h('th', { class: 'n', text: 'Paid or got' }), h('th', { class: 'n', text: d.symbol }), h('th', { text: 'Trader' }), h('th', { class: 'n', text: 'When' }))), h('tbody', {}, tradeRows))) : h('p', { class: 'note', text: 'No trades yet.' }))),
       h('div', { class: 'stack' },
         h('div', { class: 'card' }, h('div', { class: 'kv' },

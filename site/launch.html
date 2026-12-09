@@ -8,7 +8,7 @@
 </head>
 <body>
 <main>
-  <section class="pagehead"><div class="wrap">
+  <section class="pagehead" data-face="bull"><div class="wrap">
     <p class="eyebrow">Launch</p>
     <h1>One transaction. <em>One side.</em></h1>
     <p class="lede">Your coin, its pool and its locked liquidity are created together on Elysium. Nobody can trade before your first buy.</p>
@@ -17,8 +17,8 @@
     <form onsubmit="return false">
       <div class="lstep"><h3><i>i</i> Choose your side</h3>
         <div class="sides">
-          <button type="button" class="sidecard bull" id="side-bull" aria-pressed="false"><span class="badge bull">▲ Bull</span><b>Long the future</b><span>Optimists and builders. Fits stock and long-token pairs.</span></button>
-          <button type="button" class="sidecard bear" id="side-bear" aria-pressed="false"><span class="badge bear">▼ Bear</span><b>Fade the crowd</b><span>Skeptics and contrarians. A team, not a short.</span></button>
+          <button type="button" class="sidecard bull" id="side-bull" aria-pressed="false"><span class="badge bull">▲ Bull</span><b>Long the future</b><span>Optimists and builders. Fits stock and long-token pairs.</span><span class="face" data-face="bull"></span></button>
+          <button type="button" class="sidecard bear" id="side-bear" aria-pressed="false"><span class="badge bear">▼ Bear</span><b>Fade the crowd</b><span>Skeptics and contrarians. A team, not a short.</span><span class="face" data-face="bear"></span></button>
         </div>
       </div>
       <div class="lstep"><h3><i>ii</i> The coin</h3>
@@ -50,7 +50,7 @@
       </div>
     </form>
     <aside class="preview"><p class="eyebrow">Preview</p>
-      <div class="pcard">
+      <div class="pcard" id="pcard"><span class="pface" id="pface"></span>
         <div class="top2"><span class="av" id="pv-av">?</span><div><h3 id="pv-name">Your coin</h3><div class="mono muted" id="pv-sym">$SYMBOL</div></div></div>
         <div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap"><span id="pv-side"></span><span class="pill" id="pv-pair">HYPE</span></div>
         <dl><div><dt>Trading fee</dt><dd id="pv-fee">n/a</dd></div><div><dt>Your fee share</dt><dd id="pv-share">n/a</dd></div><div><dt>First buy</dt><dd id="pv-buy">None</dd></div><div><dt>Liquidity</dt><dd>Locked for good</dd></div></dl>
@@ -59,6 +59,6 @@
     </aside>
   </div>
 </main>
-<script type="module" src="launch.bundle.js?v=4"></script>
+<script type="module" src="launch.bundle.js?v=5"></script>
 </body>
 </html>

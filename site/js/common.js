@@ -89,6 +89,9 @@ export const wallet = {
 };
 
 export function mountChrome(active) {
+  if (!document.querySelector('link[rel=icon]')) document.head.append(h('link', { rel: 'icon', href: 'favicon.svg', type: 'image/svg+xml' }));
+  const ph = document.querySelector('.pagehead');
+  if (ph) import('./coin-mark.js').then(({ coinFace }) => { const d = h('div', { class: 'ph-coin', 'aria-hidden': 'true' }); d.append(coinFace(ph.dataset.face)); ph.append(d); });
   const nav = [['explore.html', 'Explore'], ['launch.html', 'Launch'], ['me.html', 'My coins'], ['rules.html', 'Rules']];
   const top = h('header', { class: 'top' }, h('div', { class: 'wrap' },
     h('a', { class: 'brand', href: 'index.html', 'aria-label': 'Janus home' }, markSVG(), 'JANUS'),

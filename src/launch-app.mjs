@@ -2,6 +2,7 @@ import { createPublicClient, createWalletClient, custom, http, defineChain, pars
 import factoryAbi from '../abi/LaunchFactory.json' with { type: 'json' };
 import { buildSplit, pickRow, tiersFor, buildParams, valueFor, builderSuffix, ZERO } from './launch-lib.mjs';
 import { mountChrome, wallet, h, sideBadge, fmt } from '../site/js/common.js';
+import { coinFace } from '../site/js/coin-mark.js';
 
 mountChrome('launch.html');
 const $ = (id) => document.getElementById(id);
@@ -28,6 +29,7 @@ async function boot() {
   for (const s of ['bull', 'bear']) $('side-' + s).addEventListener('click', () => { st.side = s; refresh(); });
   const q0 = new URLSearchParams(location.search).get('side'); if (q0 === 'bull' || q0 === 'bear') st.side = q0;
   st.quote = st.cfg.quotes.find((q) => q.enabled && q.native);
+  for (const f of document.querySelectorAll('.sidecard .face')) f.append(coinFace(f.dataset.face));
   for (const id of ['name', 'symbol', 'desc', 'buy', 'risk']) $(id).addEventListener('input', refresh);
   $('image').addEventListener('change', (e) => { st.image = e.target.files[0] ?? null; if (st.imgUrl) URL.revokeObjectURL(st.imgUrl); st.imgUrl = st.image ? URL.createObjectURL(st.image) : null; refresh(); });
   $('launch').addEventListener('click', launch);
@@ -60,6 +62,7 @@ function refresh() {
   const nm = $('name').value.trim(), sy = $('symbol').value.trim().replace(/^\$/, '').toUpperCase();
   $('pv-name').textContent = nm || 'Your coin'; $('pv-sym').textContent = '$' + (sy || 'SYMBOL');
   $('pv-side').replaceChildren(sideBadge(st.side));
+  if (st.side && $('pcard').dataset.side !== st.side) { $('pcard').dataset.side = st.side; $('pface').replaceChildren(coinFace(st.side)); }
   $('pv-pair').textContent = q.symbol.replace('xyz:', '');
   $('pv-fee').textContent = st.fee / 10000 + '%'; $('pv-share').textContent = cs ? (cs * 0.6).toFixed(2) + '% of volume' : 'n/a';
   $('pv-buy').textContent = $('buy').value.trim() ? $('buy').value.trim() + ' ' + q.symbol.replace('xyz:', '') : 'None';
