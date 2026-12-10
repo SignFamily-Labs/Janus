@@ -435,7 +435,7 @@ th,.kv span,.pcard dt,.claim .claim-k,.badge{font-size:12px}
 
 /* header blended into the blue first section */
 body.overlay .top{position:fixed;left:0;right:0;background:transparent;transition:background .25s,box-shadow .25s,backdrop-filter .25s}
-body.overlay .top.solid{background:rgba(29,34,196,.78);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 1px 0 rgba(243,238,219,.16)}
+body.overlay .top.solid{background:rgba(29,34,196,.94);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 1px 0 rgba(243,238,219,.16)}
 body.overlay .top nav{background:rgba(15,19,122,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:inset 0 0 0 1px rgba(243,238,219,.14)}
 body.overlay main>.hero:first-child,body.overlay main>.pagehead:first-child{padding-top:var(--toph,72px)}
 body.overlay main>.hero:first-child{min-height:100vh}
@@ -444,3 +444,16 @@ body.overlay main>.pagehead:first-child{padding-top:calc(var(--toph,72px) + 90px
 @media(max-width:900px){body.overlay main>.hero:first-child{min-height:0}}
 /* lines melt into the floating header instead of running through it */
 body.overlay main>.hero:first-child::before,body.overlay main>.pagehead:first-child::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--toph,72px) + 70px);background:linear-gradient(180deg,var(--blue) 0%,var(--blue) 45%,rgba(29,34,196,0) 100%);z-index:-1;pointer-events:none}
+
+/* Trending on Montra (coins with no side) */
+#montra-cell{margin-top:34px}
+#montra-cell .col-head h3 em{font-style:italic}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;column-gap:34px}
+.mrow{grid-template-columns:22px 44px 1fr auto}
+.mrow .rank{font:12px var(--mono);color:var(--ink3)}
+.mfoot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px 24px;margin:18px 0 0;font:500 13px var(--mono)}
+.mfoot a{color:var(--blue);text-decoration:none}.mfoot a:last-child{color:var(--bear-ink,#b83f17)}
+@media(max-width:900px){.mgrid{grid-template-columns:1fr}#montra-cell .col-head{flex-wrap:wrap;gap:4px 12px}}
+.mrow .fig small{display:inline;margin-left:8px}.mrow .fig small:first-of-type{margin-left:0}.mrow .fig{white-space:nowrap}.mrow .fig .vol{color:var(--ink3)}
+.mrow .fig{display:grid;justify-items:end}.mrow .fig small{margin:0}
+@media(max-width:560px){.mrow .fig .vol{display:none}.mrow{grid-template-columns:20px 40px 1fr auto;gap:10px}}

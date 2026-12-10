@@ -101,6 +101,21 @@ async function openGround() {
       h('a', { class: 'btn', href: 'explore.html?tab=lane' }, h('span', { text: 'See the stock and 3x markets' }), h('i', { class: 'arr', text: '→' })))));
 }
 
+// Montra's most traded coins. They were not launched on Janus, so they carry no side.
+async function montra() {
+  const [top, mine] = await Promise.all([get('/api/tokens?sort=volume&limit=16'), janusCoins().catch(() => [])]);
+  const ours = new Set(mine.map((c) => c.address));
+  const list = (top.tokens ?? []).filter((t) => !ours.has(t.address) && (t.volume24hUsd ?? 0) > 0).slice(0, 8);
+  if (!list.length) throw new Error('no Montra coins');
+  $('#list-montra').replaceChildren(...list.map((c, i) => h('a', { class: 'row mrow', href: 'coin.html?a=' + c.address },
+    h('span', { class: 'rank', text: String(i + 1).padStart(2, '0') }),
+    avatar(c),
+    h('div', { class: 'nm' }, h('b', { text: c.symbol }), h('small', { text: c.name + ' · ' + quoteName(c.quote?.symbol) })),
+    h('div', { class: 'fig' }, fmt.usd(c.marketCapUsd), h('small', { class: changeClass(c.change24hPct), text: c.change24hPct == null ? 'new' : fmt.pct(c.change24hPct) }), h('small', { class: 'vol', text: fmt.usd(c.volume24hUsd) + ' vol' })),
+  )));
+}
+
+montra().catch((e) => { console.error(e); $('#montra-cell').remove(); });
 janus().catch((e) => { console.error(e); $('#founders').replaceChildren(h('p', { class: 'note', text: 'Live data is unavailable right now.' })); });
 elysium().catch((e) => { console.error(e); $('.stats4').remove(); });
 openGround().catch((e) => { console.error(e); $('#open-ground').remove(); });
