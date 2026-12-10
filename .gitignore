@@ -6,3 +6,4 @@ node_modules/
 site/launch.bundle.js
 site/lab/
 art/engine/marks.classic.js
+site/trade.bundle.js

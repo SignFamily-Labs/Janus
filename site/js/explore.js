@@ -42,7 +42,7 @@ function renderChips() {
 function renderLane() {
   const pool = st.pair === 'all' ? st.lane.quotes.flatMap((q) => q.tokens) : st.lane.quotes.find((q) => q.symbol === st.pair)?.tokens ?? [];
   const rows = [...pool].sort((a, b) => keyOf(b) - keyOf(a)).slice(0, 50).map((t) => h('tr', {},
-    h('td', {}, h('div', { class: 'coincell' }, avatar(t), h('div', {}, h('a', { href: MONTRA + '/token/' + t.address, target: '_blank', rel: 'noopener noreferrer' }, h('b', { text: t.symbol })), h('small', { text: t.name })))),
+    h('td', {}, h('div', { class: 'coincell' }, avatar(t), h('div', {}, h('a', { href: 'coin.html?a=' + t.address }, h('b', { text: t.symbol })), h('small', { text: t.name })))),
     h('td', { text: quoteName(t.quote.symbol) }),
     h('td', { class: 'n', text: fmt.usd(t.marketCapUsd) }), h('td', { class: 'n', text: fmt.usd(t.volume24hUsd) }),
     h('td', { class: 'n ' + changeClass(t.change24hPct), text: fmt.pct(t.change24hPct) }), h('td', { class: 'n', text: fmt.int(t.holders) }), h('td', {}, route(t.recipientKind))));

@@ -1,5 +1,5 @@
 import { SOCIAL_ICONS } from './social-icons.js';
-import { mountChrome, get, fmt, h, $, avatar, sideBadge, changeClass, MONTRA } from './common.js';
+import { mountChrome, get, fmt, h, $, avatar, sideBadge, changeClass, wallet } from './common.js';
 import { parseSide, quoteName, janusCoins, founders } from './data.js';
 
 mountChrome('explore.html');
@@ -92,19 +92,26 @@ async function main() {
   const holderRows = holders.holders.map((x, i) => h('tr', {}, h('td', { class: 'muted', text: String(i + 1) }), h('td', { class: 'addr', text: fmt.short(x.address) + (x.isCreator ? ' · creator' : '') }), h('td', { class: 'n', text: x.pct.toFixed(2) + '%' })));
   const grad = d.graduation?.progressBps ?? 0;
 
+  // Buy and sell panel: loads the trade bundle (viem) on demand.
+  const tradeCard = h('div', { class: 'card trade', id: 'trade' }, h('p', { class: 'note', text: 'Loading the market…' }));
+  Promise.all([import('../trade.bundle.js?v=1'), get('/api/config')])
+    .then(([m, cfg]) => m.mountTrade(tradeCard, { coin: d, wallet, h, quoteLabel: quoteName(d.quote.symbol), site, cfg, onTraded: () => setTimeout(load, 2500) }))
+    .catch((e) => { console.error(e); tradeCard.replaceChildren(h('h3', { text: 'Trading' }), h('p', { class: 'note', text: 'Trading is unavailable for this coin right now.' })); });
+
   const firsts = side ? founders(await janusCoins().catch(() => [])) : {};
   const isFounder = side && firsts[side]?.address === addr;
   app.replaceChildren(
     side ? h('div', { class: 'sideband ' + side }, h('span', { text: side === 'bull' ? '▲ This coin fights for the Bulls' : '▼ This coin fights for the Bears' }), isFounder ? h('b', { text: side === 'bull' ? 'Founder of the Bulls' : 'Founder of the Bears' }) : null, h('a', { href: 'launch.html?side=' + side, text: 'Launch for this side →' })) : document.createTextNode(''),
     h('div', { class: 'coinhead', 'data-side': side ?? 'none' }, avatar(d, 76),
       h('div', {}, h('h1', { text: d.name }), h('div', { class: 'meta' }, h('span', { class: 'mono', text: '$' + d.symbol }), sideBadge(side), h('span', { class: 'pill', text: 'Paired with ' + quoteName(d.quote.symbol) }), h('span', { class: 'muted', style: 'font-size:13px', text: 'Launched ' + fmt.ago(d.launchedAt) })), links(d.metadata)),
-      h('div', { class: 'cta' }, h('a', { class: 'btn primary', href: `${MONTRA}/token/${addr}`, target: '_blank', rel: 'noopener noreferrer', text: 'Trade now ↗', title: 'Opens the live market in a new tab' }))),
+      h('div', { class: 'cta' }, h('a', { class: 'btn primary', href: '#trade', text: 'Buy or sell ↓', onclick: (e) => { e.preventDefault(); tradeCard.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }))),
     h('div', { class: 'cgrid' },
       h('div', { class: 'stack' },
         h('div', { class: 'card' }, h('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px;margin-bottom:6px' },
           h('div', {}, h('div', { class: 'mono', style: 'font-size:34px;letter-spacing:-.02em', text: d.priceUsd != null ? (d.priceUsd < 0.01 ? '$' + d.priceUsd.toPrecision(3) : fmt.usd(d.priceUsd)) : 'n/a' }), h('span', { class: changeClass(d.change24hPct), text: d.change24hPct == null ? 'No trades in 24h' : fmt.pct(d.change24hPct) + ' 24h' })), rangeBar), box),
         h('div', { class: 'card' }, h('h3', { text: 'Recent trades' }), trades.trades.length ? h('div', { class: 'tablewrap', style: 'border:0;background:none' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', { text: 'Side' }), h('th', { class: 'n', text: 'Paid or got' }), h('th', { class: 'n', text: d.symbol }), h('th', { text: 'Trader' }), h('th', { class: 'n', text: 'When' }))), h('tbody', {}, tradeRows))) : h('p', { class: 'note', text: 'No trades yet.' }))),
       h('div', { class: 'stack' },
+        tradeCard,
         h('div', { class: 'card' }, h('div', { class: 'kv' },
           h('div', {}, h('b', { text: fmt.usd(d.marketCapUsd) }), h('span', { text: 'Market cap' })), h('div', {}, h('b', { text: fmt.usd(d.volume24hUsd) }), h('span', { text: '24h volume' })),
           h('div', {}, h('b', { text: fmt.int(d.holders) }), h('span', { text: 'Holders' })), h('div', {}, h('b', { text: fmt.int(d.swaps) }), h('span', { text: 'Trades' })),
