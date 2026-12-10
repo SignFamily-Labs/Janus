@@ -80,3 +80,31 @@ export function buildParams({ name, symbol, metadataURI, logo, description, soci
 export function valueFor(row, launchFee, firstBuyAmount) {
   return row.quote.toLowerCase() === ZERO ? BigInt(launchFee) + BigInt(firstBuyAmount) : BigInt(launchFee);
 }
+
+// Social links typed by the creator: accept handles or bare domains, return clean https URLs (or '' if empty).
+// Throws a plain-language error for anything that is not a usable link.
+const SOCIAL = {
+  twitter: { label: 'X', hosts: ['x.com', 'twitter.com'], base: 'https://x.com/', handle: /^@?([A-Za-z0-9_]{1,15})$/ },
+  telegram: { label: 'Telegram', hosts: ['t.me', 'telegram.me'], base: 'https://t.me/', handle: /^@?([A-Za-z0-9_]{4,32})$/ },
+  discord: { label: 'Discord', hosts: ['discord.gg', 'discord.com'], base: 'https://discord.gg/', handle: /^([A-Za-z0-9-]{2,32})$/ },
+  website: { label: 'Website', hosts: null },
+};
+export function cleanSocial(kind, raw) {
+  const spec = SOCIAL[kind]; if (!spec) throw new Error('Unknown link type');
+  const v = String(raw ?? '').trim(); if (!v) return '';
+  if (v.length > 200) throw new Error(`${spec.label} link is too long`);
+  if (spec.handle && spec.handle.test(v)) return spec.base + spec.handle.exec(v)[1];
+  let u;
+  try { u = new URL(/^https?:\/\//i.test(v) ? v : 'https://' + v); } catch { throw new Error(`${spec.label} link doesn't look right`); }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error(`${spec.label} link must start with https://`);
+  const host = u.hostname.toLowerCase().replace(/^www\./, '');
+  if (!host.includes('.') || u.username || u.password) throw new Error(`${spec.label} link doesn't look right`);
+  if (spec.hosts && !spec.hosts.includes(host)) throw new Error(`${spec.label} link should be on ${spec.hosts[0]}`);
+  u.protocol = 'https:';
+  return u.href.replace(/\/$/, '');
+}
+export function cleanSocials(input = {}) {
+  const out = {};
+  for (const k of Object.keys(SOCIAL)) out[k] = cleanSocial(k, input[k]);
+  return out;
+}

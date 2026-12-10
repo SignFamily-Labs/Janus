@@ -59,6 +59,16 @@ function feeCard(d) {
   return card;
 }
 
+// Links the creator set (Montra keeps them in the coin's metadata). Only plain web links are shown.
+const LINKS = [['twitter', 'X', '𝕏'], ['telegram', 'Telegram', '✈'], ['website', 'Website', '◎'], ['discord', 'Discord', '◈']];
+function links(meta = {}) {
+  const out = [];
+  for (const [k, label, icon] of LINKS) {
+    try { const u = new URL(String(meta[k] ?? '')); if (u.protocol === 'https:' || u.protocol === 'http:') out.push(h('a', { class: 'soclink', href: u.href, target: '_blank', rel: 'noopener noreferrer nofollow ugc', title: label + ' · ' + u.hostname }, h('span', { class: 'soc-i', 'aria-hidden': 'true', text: icon }), label)); } catch {}
+  }
+  return out.length ? h('div', { class: 'soclinks' }, out) : null;
+}
+
 async function main() {
   if (!/^0x[0-9a-f]{40}$/.test(addr)) { app.replaceChildren(h('div', { class: 'empty', style: 'margin:80px 0' }, h('h3', { text: 'Coin not found' }), h('a', { class: 'btn', href: 'explore.html', text: 'Back to Explore' }))); return; }
   site = await fetch('site.json').then((r) => r.json()).catch(() => ({}));
@@ -84,7 +94,7 @@ async function main() {
   app.replaceChildren(
     side ? h('div', { class: 'sideband ' + side }, h('span', { text: side === 'bull' ? '▲ This coin fights for the Bulls' : '▼ This coin fights for the Bears' }), isFounder ? h('b', { text: side === 'bull' ? 'Founder of the Bulls' : 'Founder of the Bears' }) : null, h('a', { href: 'launch.html?side=' + side, text: 'Launch for this side →' })) : document.createTextNode(''),
     h('div', { class: 'coinhead', 'data-side': side ?? 'none' }, avatar(d, 76),
-      h('div', {}, h('h1', { text: d.name }), h('div', { class: 'meta' }, h('span', { class: 'mono', text: '$' + d.symbol }), sideBadge(side), h('span', { class: 'pill', text: 'Paired with ' + quoteName(d.quote.symbol) }), h('span', { class: 'muted', style: 'font-size:13px', text: 'Launched ' + fmt.ago(d.launchedAt) }))),
+      h('div', {}, h('h1', { text: d.name }), h('div', { class: 'meta' }, h('span', { class: 'mono', text: '$' + d.symbol }), sideBadge(side), h('span', { class: 'pill', text: 'Paired with ' + quoteName(d.quote.symbol) }), h('span', { class: 'muted', style: 'font-size:13px', text: 'Launched ' + fmt.ago(d.launchedAt) })), links(d.metadata)),
       h('div', { class: 'cta' }, h('a', { class: 'btn primary', href: `${MONTRA}/token/${addr}`, target: '_blank', rel: 'noopener noreferrer', text: 'Trade on Montra ↗' }))),
     h('div', { class: 'cgrid' },
       h('div', { class: 'stack' },

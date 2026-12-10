@@ -1,6 +1,6 @@
 import { createPublicClient, createWalletClient, custom, http, defineChain, parseUnits, parseEventLogs, erc20Abi } from 'viem';
 import factoryAbi from '../abi/LaunchFactory.json' with { type: 'json' };
-import { buildSplit, pickRow, tiersFor, buildParams, valueFor, builderSuffix, ZERO } from './launch-lib.mjs';
+import { buildSplit, pickRow, tiersFor, buildParams, valueFor, builderSuffix, ZERO, cleanSocial } from './launch-lib.mjs';
 import { mountChrome, wallet, h, sideBadge, fmt } from '../site/js/common.js';
 import { coinFace } from '../site/js/coin-mark.js';
 import { quoteName, quoteGroup, GROUPS } from '../site/js/data.js';
@@ -33,7 +33,7 @@ async function boot() {
   const q0 = new URLSearchParams(location.search).get('side'); if (q0 === 'bull' || q0 === 'bear') st.side = q0;
   st.quote = st.cfg.quotes.find((q) => q.enabled && q.native);
   for (const f of document.querySelectorAll('.sidecard .face')) f.append(coinFace(f.dataset.face));
-  for (const id of ['name', 'symbol', 'desc', 'buy', 'risk']) $(id).addEventListener('input', refresh);
+  for (const id of ['name', 'symbol', 'desc', 'buy', 'risk', ...SOCIALS.map((k) => 'soc-' + k)]) $(id).addEventListener('input', refresh);
   $('image').addEventListener('change', (e) => { st.image = e.target.files[0] ?? null; if (st.imgUrl) URL.revokeObjectURL(st.imgUrl); st.imgUrl = st.image ? URL.createObjectURL(st.image) : null; refresh(); });
   $('launch').addEventListener('click', () => (st.account ? launch() : connect()));
   if (wallet.account) setAccount(wallet.account, true);
@@ -56,6 +56,19 @@ function renderPickers() {
   chips($('windows'), t.windows.map((s) => ({ s, label: winLabel(s) })), (it) => it.s === st.win, (it) => { st.win = it.s; refresh(); });
 }
 
+const SOCIALS = ['twitter', 'telegram', 'website', 'discord'];
+const SOC_LABEL = { twitter: 'X', telegram: 'Telegram', website: 'Website', discord: 'Discord' };
+// Clean every link field; returns { links, bad } where bad lists the fields that need fixing.
+function readSocials() {
+  const links = {}, bad = [];
+  for (const k of SOCIALS) {
+    const el = $('soc-' + k);
+    try { links[k] = cleanSocial(k, el.value); el.removeAttribute('aria-invalid'); el.title = ''; }
+    catch (e) { links[k] = ''; bad.push(e.message); el.setAttribute('aria-invalid', 'true'); el.title = e.message; }
+  }
+  return { links, bad };
+}
+
 function refresh() {
   renderPickers();
   const q = st.quote;
@@ -75,12 +88,16 @@ function refresh() {
   $('pv-fee').textContent = st.fee / 10000 + '%'; $('pv-share').textContent = cs ? (cs * 0.6).toFixed(2) + '% of volume' : 'n/a';
   $('pv-buy').textContent = $('buy').value.trim() ? $('buy').value.trim() + ' ' + quoteName(q.symbol) : 'None';
   for (const id of ['pv-av', 'drop-av']) { const a = $(id); a.replaceChildren(); if (st.imgUrl) a.append(h('img', { src: st.imgUrl, alt: '' })); else a.textContent = id === 'pv-av' ? (sy || '?').slice(0, 2) : '+'; }
+  const soc = readSocials();
+  $('socnote').textContent = soc.bad.join('. ');
+  $('pv-links').replaceChildren(...SOCIALS.filter((k) => soc.links[k]).map((k) => h('span', { class: 'pv-link', text: SOC_LABEL[k] })));
   const need = [];
   if (!st.side) need.push('pick a side');
   if (!nm) need.push('a name');
   if (!sy) need.push('a symbol');
   if (!st.image) need.push('an image');
   if (!row) need.push('a valid pair and fee');
+  if (soc.bad.length) need.push('fix the links');
   if (!$('risk').checked) need.push('tick the risk note');
   const b = $('launch');
   if (!st.site.treasury) { b.disabled = true; b.textContent = 'Launching is not open yet'; $('need').textContent = ''; return; }
@@ -118,8 +135,14 @@ async function upload() {
   const img = await call('image', api + '/api/metadata/image', { method: 'POST', headers: { 'content-type': st.image.type }, body: st.image });
   const side = st.side === 'bull' ? 'Bull' : 'Bear';
   const description = (($('desc').value.trim() ? $('desc').value.trim() + '\n' : '') + `Side: ${side} · launched on Janus`).slice(0, 500);
-  const meta = await call('details', api + '/api/metadata', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: $('name').value.trim(), symbol: $('symbol').value.trim().replace(/^\$/, ''), description, image: img.uri }) });
-  return { logo: img.uri, metadataURI: meta.uri, description };
+  const { links, bad } = readSocials();
+  if (bad.length) throw new Error(bad[0]);
+  const set = Object.fromEntries(Object.entries(links).filter(([, v]) => v)); // Montra reads twitter/telegram/website/discord from the metadata
+  const base = { name: $('name').value.trim(), symbol: $('symbol').value.trim().replace(/^\$/, ''), description, image: img.uri };
+  const send = (body) => call('details', api + '/api/metadata', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  // If Montra ever refuses the extra link keys, launch anyway: the links still go into the on-chain profile.
+  const meta = Object.keys(set).length ? await send({ ...base, ...set }).catch(() => send(base)) : await send(base);
+  return { logo: img.uri, metadataURI: meta.uri, description, socials: links };
 }
 
 async function launch() {
@@ -135,7 +158,7 @@ async function launch() {
     await ensureChain();
     log('Uploading image and details…');
     const up = await upload();
-    const params = buildParams({ name: $('name').value, symbol: $('symbol').value, metadataURI: up.metadataURI, logo: up.logo, description: up.description, configId: row.id, split, firstBuyAmount: buy });
+    const params = buildParams({ name: $('name').value, symbol: $('symbol').value, metadataURI: up.metadataURI, logo: up.logo, description: up.description, socials: up.socials, configId: row.id, split, firstBuyAmount: buy });
     const factory = st.cfg.contracts.factory;
     const launchFee = await st.pub.readContract({ address: factory, abi: factoryAbi, functionName: 'launchFee' });
     const value = valueFor(row, launchFee, buy);

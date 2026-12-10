@@ -104,10 +104,27 @@ export const wallet = {
   toggle() { return this.account ? this.disconnect() : this.connect().catch((e) => { console.error(e); if (/No wallet/.test(e.message)) alert(e.message); }); },
   paint() {
     const b = $('#connect'); if (!b) return;
-    b.textContent = this.account ? fmt.short(this.account) : 'Connect wallet';
+    b.replaceChildren(h('i', { class: 'dot', 'aria-hidden': 'true' }), h('span', { text: this.account ? fmt.short(this.account) : 'Connect wallet' }));
+    b.classList.toggle('on', !!this.account);
     b.title = this.account ? 'Connected. Click to disconnect.' : '';
   },
 };
+
+// A cream pill that sits under the current page and glides to whatever you point at.
+function slider(nav) {
+  const ind = nav.querySelector('.nav-ind'), links = [...nav.querySelectorAll('a')];
+  const home = () => nav.querySelector('a[aria-current=page]');
+  const to = (a) => {
+    if (!a) { ind.style.opacity = '0'; return; }
+    ind.style.opacity = '1'; ind.style.width = a.offsetWidth + 'px'; ind.style.transform = `translateX(${a.offsetLeft}px)`;
+    for (const l of links) l.classList.toggle('lit', l === a);
+  };
+  for (const a of links) { a.addEventListener('pointerenter', () => to(a)); a.addEventListener('focus', () => to(a)); }
+  nav.addEventListener('pointerleave', () => to(home()));
+  nav.addEventListener('focusout', () => to(home()));
+  const settle = () => { ind.style.transition = 'none'; to(home()); ind.offsetWidth; ind.style.transition = ''; };
+  settle(); new ResizeObserver(settle).observe(nav); document.fonts?.ready.then(settle);
+}
 
 export function mountChrome(active) {
   if (!document.querySelector('link[rel=icon]')) document.head.append(h('link', { rel: 'icon', href: 'favicon.svg', type: 'image/svg+xml' }));
@@ -116,10 +133,11 @@ export function mountChrome(active) {
   const nav = [['explore.html', 'Explore'], ['launch.html', 'Launch'], ['me.html', 'My coins'], ['rules.html', 'Rules']];
   const top = h('header', { class: 'top' }, h('div', { class: 'wrap' },
     h('a', { class: 'brand', href: 'index.html', 'aria-label': 'Janus home' }, markSVG(), 'JANUS'),
-    h('nav', {}, nav.map(([href, label]) => h('a', { href, ...(href === active ? { 'aria-current': 'page' } : {}), text: label }))),
+    h('nav', { class: 'navring' }, h('i', { class: 'nav-ind', 'aria-hidden': 'true' }), nav.map(([href, label], i) => h('a', { href, ...(href === active ? { 'aria-current': 'page' } : {}) }, h('small', { text: '0' + (i + 1) }), h('span', { text: label })))),
     h('div', { class: 'right' }, h('button', { class: 'btn', id: 'connect', type: 'button', text: 'Connect wallet', onclick: () => wallet.toggle() })),
   ));
   document.body.prepend(top);
+  slider(top.querySelector('nav'));
   // Pages that open on a blue section get a see-through header that floats over the engraving,
   // then turns into a frosted bar once the page scrolls.
   const first = document.querySelector('main')?.firstElementChild;

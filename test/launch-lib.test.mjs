@@ -64,3 +64,18 @@ test('buildParams encodes against the real factory ABI', () => {
 test('default split constants match the approved numbers', () => {
   assert.deepEqual(DEFAULT_SPLIT, { janus: 1000, creator: 6000, holders: 3000 });
 });
+
+test('cleanSocials turns handles and bare domains into https links and rejects junk', async () => {
+  const { cleanSocial, cleanSocials } = await import('../src/launch-lib.mjs');
+  assert.equal(cleanSocial('twitter', '@janus_xyz'), 'https://x.com/janus_xyz');
+  assert.equal(cleanSocial('twitter', 'twitter.com/janus'), 'https://twitter.com/janus');
+  assert.equal(cleanSocial('telegram', 'janusportal'), 'https://t.me/janusportal');
+  assert.equal(cleanSocial('website', 'janus.fun'), 'https://janus.fun');
+  assert.equal(cleanSocial('website', 'http://janus.fun/about/'), 'https://janus.fun/about');
+  assert.equal(cleanSocial('discord', 'abc123'), 'https://discord.gg/abc123');
+  assert.equal(cleanSocial('website', '  '), '');
+  assert.throws(() => cleanSocial('website', 'javascript:alert(1)'));
+  assert.throws(() => cleanSocial('twitter', 'https://evil.com/x'), /x\.com/);
+  assert.throws(() => cleanSocial('website', 'notalink'));
+  assert.deepEqual(cleanSocials({ website: 'a.io' }), { twitter: '', telegram: '', discord: '', website: 'https://a.io' });
+});
