@@ -42,13 +42,12 @@
   <section class="section tight">
     <div class="wrap reveal">
       <div class="panel" id="panel">
-        <div class="panel-bar">
-          <span class="logo" id="panel-logo"></span>
-          <nav><a class="on" href="explore.html">Board</a><a href="launch.html">Launch</a><a href="me.html">My coins</a><a href="rules.html">Rules</a></nav>
-          <label class="search">⌕<input id="find" placeholder="Paste a coin address" autocomplete="off" spellcheck="false"></label>
-        </div>
         <div class="panel-head">
           <div><h3>The board</h3><p id="board-sub">Live from Elysium</p></div>
+          <div class="finder" id="finder">
+            <label class="search"><span aria-hidden="true">⌕</span><input id="find" type="search" placeholder="Paste a coin address or search a name" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list"></label>
+            <div class="find-list" id="find-list" role="listbox" hidden></div>
+          </div>
           <div class="seg" role="group" aria-label="Show"><button type="button" class="on" data-show="both">Both</button><button type="button" data-show="bull">Bulls</button><button type="button" data-show="bear">Bears</button></div>
         </div>
         <div class="panel-body">

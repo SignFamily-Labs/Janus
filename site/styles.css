@@ -614,3 +614,19 @@ body.overlay .top nav.navring{background:rgba(15,19,122,.5);box-shadow:inset 0 0
 .claimrow .coincell{text-decoration:none}
 @media(max-width:700px){.claimrow{grid-template-columns:1fr}.crow{flex-wrap:wrap}}
 .claimrow[hidden]{display:none}
+
+/* board search: lives in the board header, results drop down as a list */
+.finder{position:relative;margin-left:auto;margin-right:16px;flex:0 1 380px;min-width:220px}
+.finder .search{display:flex;align-items:center;gap:10px;background:var(--cream);color:var(--blue);padding:10px 16px;border-radius:var(--pill);box-shadow:inset 0 0 0 1.5px transparent;transition:box-shadow .2s}
+.finder .search:focus-within{box-shadow:inset 0 0 0 1.5px var(--orange)}
+.finder .search input{border:0;background:none;padding:0;font:13px var(--mono);color:var(--blue);outline:none;width:100%;min-width:0}
+.finder .search input::-webkit-search-cancel-button{filter:hue-rotate(200deg)}
+.find-list{position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:30;background:var(--cream);color:var(--blue);border-radius:16px;padding:6px;box-shadow:0 18px 40px -14px rgba(10,12,80,.55),inset 0 0 0 1px var(--line);max-height:380px;overflow:auto}
+.find-row{display:grid;grid-template-columns:36px 1fr auto;gap:12px;align-items:center;padding:10px;border-radius:12px;text-decoration:none;color:inherit}
+.find-row .av{width:36px;height:36px}
+.find-row .nm b{font-weight:600;display:flex;align-items:center;gap:6px}.find-row .nm small{display:block;font:12px var(--mono);color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:22ch}
+.find-row .fig{text-align:right;font:13px var(--mono)}.find-row .fig small{display:block;font-size:12px}
+.find-row.on,.find-row:hover{background:var(--cream2)}
+.find-note{margin:0;padding:12px;font:13px var(--mono);color:var(--ink3)}
+.mini{font:500 10px var(--mono);padding:2px 6px;border-radius:var(--pill);color:var(--cream)}.mini.bull{background:var(--blue)}.mini.bear{background:var(--orange)}
+@media(max-width:900px){.panel-head{flex-wrap:wrap;gap:14px}.finder{order:3;flex:1 1 100%;margin:0}}

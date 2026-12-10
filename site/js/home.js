@@ -1,4 +1,4 @@
-import { mountChrome, reveal, countUp, fmt, h, $, $$, avatar, changeClass, get, markSVG } from './common.js';
+import { mountChrome, reveal, countUp, fmt, h, $, $$, avatar, changeClass, get } from './common.js';
 import { janusCoins, totals, balance, stockLane, quoteName, founders } from './data.js';
 import { ticker } from './ticker.js';
 import { scene } from './engrave.js';
@@ -10,15 +10,55 @@ scene($('#band'), 'center');
 scene($('#panel'), 'strip');
 ticker($('#ticker-track'));
 $('#glyph').append(markSVG());
-$('#panel-logo').append(markSVG());
 $('#board-sub').textContent = 'Live from Elysium · ' + new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
-// Paste an address to jump to a coin.
-$('#find').addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter') return;
-  const v = e.target.value.trim().toLowerCase();
-  location.href = /^0x[0-9a-f]{40}$/.test(v) ? 'coin.html?a=' + v : 'explore.html';
-});
+// Coin search: paste an address or type a name; results drop down as a list, click one to open it.
+(function finder() {
+  const input = $('#find'), list = $('#find-list');
+  let ticket = 0, timer = 0, items = [], active = -1;
+  const ADDR = /^0x[0-9a-f]{40}$/i;
+  const open = (on) => { list.hidden = !on; input.setAttribute('aria-expanded', String(on)); };
+  const say = (text) => { items = []; active = -1; list.replaceChildren(h('p', { class: 'find-note', text })); open(true); };
+  const mark = () => items.forEach((el, i) => { el.classList.toggle('on', i === active); el.setAttribute('aria-selected', String(i === active)); });
+  async function show(coins) {
+    const ours = await janusCoins().catch(() => []);
+    const side = Object.fromEntries(ours.map((c) => [c.address, c.side]));
+    items = coins.map((c) => h('a', { class: 'find-row', href: 'coin.html?a=' + c.address, role: 'option' },
+      avatar(c),
+      h('div', { class: 'nm' }, h('b', {}, c.symbol, side[c.address] ? ' ' : '', side[c.address] ? sideBadgeMini(side[c.address]) : ''), h('small', { text: c.name + ' · ' + quoteName(c.quote?.symbol) })),
+      h('div', { class: 'fig' }, fmt.usd(c.marketCapUsd), h('small', { class: changeClass(c.change24hPct), text: c.change24hPct == null ? 'no trades' : fmt.pct(c.change24hPct) }))));
+    active = items.length ? 0 : -1;
+    list.replaceChildren(...items); mark(); open(true);
+  }
+  async function run() {
+    const q = input.value.trim(), me = ++ticket;
+    if (q.length < 2) { open(false); return; }
+    say('Searching…');
+    try {
+      if (ADDR.test(q)) {
+        const c = await get('/api/tokens/' + q.toLowerCase()).catch(() => null);
+        if (me !== ticket) return;
+        if (c?.address) show([c]); else say('No coin at that address on Elysium.');
+      } else if (/^0x/i.test(q)) {
+        say('A coin address is 0x followed by 40 characters.');
+      } else {
+        const r = await get('/api/tokens?search=' + encodeURIComponent(q) + '&sort=volume&limit=6');
+        if (me !== ticket) return;
+        r.tokens?.length ? show(r.tokens) : say('No coins match “' + q + '”.');
+      }
+    } catch (e) { console.error(e); if (me === ticket) say('Search is unavailable right now.'); }
+  }
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, ADDR.test(input.value.trim()) ? 0 : 250); });
+  input.addEventListener('focus', () => { if (list.children.length && input.value.trim().length >= 2) open(true); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { open(false); return; }
+    if (!items.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; mark(); items[active].scrollIntoView({ block: 'nearest' }); }
+    if (e.key === 'Enter' && active >= 0) { e.preventDefault(); location.href = items[active].href; }
+  });
+  document.addEventListener('pointerdown', (e) => { if (!$('#finder').contains(e.target)) open(false); });
+})();
+function sideBadgeMini(side) { return h('span', { class: 'mini ' + side, text: side === 'bull' ? '▲ Bull' : '▼ Bear' }); }
 
 // Both / Bulls / Bears filter.
 for (const b of $$('.seg button')) b.addEventListener('click', () => {
