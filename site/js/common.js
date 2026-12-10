@@ -112,7 +112,7 @@ export const wallet = {
 export function mountChrome(active) {
   if (!document.querySelector('link[rel=icon]')) document.head.append(h('link', { rel: 'icon', href: 'favicon.svg', type: 'image/svg+xml' }));
   const ph = document.querySelector('.pagehead');
-  if (ph) import('./halftone.js').then(({ halftone }) => halftone(ph, 'right'));
+  if (ph) import('./engrave.js').then(({ scene }) => scene(ph, 'right', { face: ph.dataset.face }));
   const nav = [['explore.html', 'Explore'], ['launch.html', 'Launch'], ['me.html', 'My coins'], ['rules.html', 'Rules']];
   const top = h('header', { class: 'top' }, h('div', { class: 'wrap' },
     h('a', { class: 'brand', href: 'index.html', 'aria-label': 'Janus home' }, markSVG(), 'JANUS'),

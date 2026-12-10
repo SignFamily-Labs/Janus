@@ -429,3 +429,6 @@ th,.kv span,.pcard dt,.claim .claim-k,.badge{font-size:12px}
 .sideband.bull b{color:var(--blue)}.sideband.bear b{color:var(--bear-ink)}
 .sideband a{margin-left:auto;color:var(--cream);text-decoration:none;opacity:.9}
 .sideband a:hover{opacity:1;text-decoration:underline}
+
+/* engraved coin images fill whatever box held the old SVG coin */
+.coinimg{display:block;width:100%;height:100%;object-fit:contain}

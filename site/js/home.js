@@ -1,13 +1,13 @@
 import { mountChrome, reveal, countUp, fmt, h, $, $$, avatar, changeClass, get, markSVG } from './common.js';
 import { janusCoins, totals, balance, stockLane, quoteName, founders } from './data.js';
 import { ticker } from './ticker.js';
-import { halftone } from './halftone.js';
+import { scene } from './engrave.js';
 
 mountChrome('index.html');
 reveal();
-halftone($('#hero'), 'pair');
-halftone($('#band'), 'center', { gap: 6 });
-halftone($('#panel'), 'strip', { gap: 4 });
+scene($('#hero'), 'pair');
+scene($('#band'), 'center');
+scene($('#panel'), 'strip');
 ticker($('#ticker-track'));
 $('#glyph').append(markSVG());
 $('#panel-logo').append(markSVG());
