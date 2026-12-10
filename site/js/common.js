@@ -25,23 +25,34 @@ export function h(tag, props = {}, ...kids) {
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
+// Number formats go through Intl so separators follow the visitor's locale; amounts stay in US dollars.
+const memo = new Map(), nf = (key, o, loc) => memo.get(key) ?? memo.set(key, new Intl.NumberFormat(loc, o)).get(key);
+const NF = {
+  usd: (min, max) => nf('usd' + min + max, { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', minimumFractionDigits: min, maximumFractionDigits: max }),
+  // compact amounts keep the K / M / B every crypto site uses, whatever the visitor's locale
+  usdCompact: (d) => nf('usdc' + d, { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', notation: 'compact', minimumFractionDigits: d, maximumFractionDigits: d }, 'en-US'),
+  usdTiny: new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', maximumSignificantDigits: 2 }),
+  int: new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }),
+  pct: (d, sign) => nf('pct' + d + sign, { style: 'percent', minimumFractionDigits: d, maximumFractionDigits: d, signDisplay: sign }),
+  dec: (d, min = d) => nf('dec' + d + '-' + min, { minimumFractionDigits: Math.min(min, d), maximumFractionDigits: d }),
+};
 export const fmt = {
   usd(n) {
     if (n == null || Number.isNaN(n)) return 'n/a';
-    if (n >= 1e9) return '$' + (n / 1e9).toFixed(2) + 'B';
-    if (n >= 1e6) return '$' + (n / 1e6).toFixed(2) + 'M';
-    if (n >= 1e4) return '$' + (n / 1e3).toFixed(1) + 'k';
-    if (n >= 1e3) return '$' + Math.round(n).toLocaleString('en-US');
-    if (n >= 1) return '$' + n.toFixed(2);
-    if (n === 0) return '$0';
-    return '$' + n.toPrecision(2);
+    if (n >= 1e4) return NF.usdCompact(n >= 1e6 ? 2 : 1).format(n);
+    if (n >= 1e3) return NF.usd(0, 0).format(n);
+    if (n >= 1) return NF.usd(2, 2).format(n);
+    if (n === 0) return NF.usd(0, 0).format(0);
+    return NF.usdTiny.format(n);
   },
-  int: (n) => (n == null ? 'n/a' : Number(n).toLocaleString('en-US')),
-  pct: (n) => (n == null ? 'n/a' : (n > 0 ? '+' : '') + n.toFixed(1) + '%'),
+  int: (n) => (n == null ? 'n/a' : NF.int.format(Number(n))),
+  pct: (n) => (n == null ? 'n/a' : NF.pct(1, 'exceptZero').format(n / 100)),
+  share: (n, d = 1) => (n == null ? 'n/a' : NF.pct(d, 'auto').format(n / 100)),   // a plain share, no + sign
+  num: (n, d = 2) => NF.dec(d).format(n),
   short: (a) => (a ? a.slice(0, 6) + '…' + a.slice(-4) : ''),
   token(raw, dec = 18, digits = 4) {
     const n = Number(BigInt(raw || '0')) / 10 ** dec;
-    return n >= 1000 ? n.toLocaleString('en-US', { maximumFractionDigits: 0 }) : n.toFixed(n >= 1 ? 2 : digits);
+    return n >= 1000 ? NF.dec(0, 0).format(n) : NF.dec(n >= 1 ? 2 : digits, n >= 1 ? 2 : digits).format(n);
   },
   ago(ms) {
     const s = Math.max(1, Math.round((Date.now() - ms) / 1000));
@@ -123,18 +134,27 @@ function walletSheet() {
     ['OKX Wallet', 'okx://wallet/dapp/url?dappUrl=' + enc, '#111'],
     ['Coinbase Wallet', 'https://go.cb-w.com/dapp?cb_url=' + enc, '#0052ff'],
   ].filter((a) => MOBILE ? !a[3] : true);
-  const close = () => sheet.remove();
+  const opener = document.activeElement;
+  const close = () => { sheet.remove(); document.removeEventListener('keydown', keys); opener?.focus?.(); };
+  const keys = (e) => {
+    if (e.key === 'Escape') { close(); return; }
+    if (e.key !== 'Tab') return;
+    const f = [...sheet.querySelectorAll('a[href],button:not([disabled])')], first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
   const copy = h('button', { type: 'button', class: 'wcopy', text: 'Copy page link', onclick: async () => { try { await navigator.clipboard.writeText(here); copy.textContent = 'Copied. Paste it in your wallet’s browser.'; } catch { prompt('Copy this link', here); } } });
-  const sheet = h('div', { class: 'wsheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Connect a wallet', onclick: (e) => { if (e.target === sheet) close(); } },
+  const sheet = h('div', { class: 'wsheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'wsheet-t', onclick: (e) => { if (e.target === sheet) close(); } },
     h('div', { class: 'wcard' },
       h('button', { type: 'button', class: 'wx', 'aria-label': 'Close', text: '×', onclick: close }),
-      h('h3', { text: MOBILE ? 'Open Janus in your wallet' : 'No wallet found' }),
+      h('h3', { id: 'wsheet-t', text: MOBILE ? 'Open Janus in your wallet' : 'No wallet found' }),
       h('p', { text: MOBILE ? 'Phone browsers can’t reach a wallet directly. Pick your wallet app and Janus opens inside it, ready to connect.' : 'Install a browser wallet extension such as MetaMask or Rabby, then reload this page.' }),
       MOBILE ? h('div', { class: 'wlist' }, apps.map(([name, href, c]) => h('a', { class: 'wapp', href, rel: 'noopener' }, h('i', { style: 'background:' + c, text: name[0] }), h('span', { text: name }), h('b', { text: '↗' }))))
         : h('div', { class: 'wlist' }, h('a', { class: 'wapp', href: 'https://metamask.io/download/', target: '_blank', rel: 'noopener noreferrer' }, h('i', { style: 'background:#f6851b', text: 'M' }), h('span', { text: 'Get MetaMask' }), h('b', { text: '↗' })), h('a', { class: 'wapp', href: 'https://rabby.io/', target: '_blank', rel: 'noopener noreferrer' }, h('i', { style: 'background:#7084ff', text: 'R' }), h('span', { text: 'Get Rabby' }), h('b', { text: '↗' }))),
       MOBILE ? h('div', { class: 'wfoot' }, h('small', { text: 'Other wallet? Open its built-in browser and visit this page.' }), copy) : null));
-  document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', esc); } });
+  document.addEventListener('keydown', keys);
   document.body.append(sheet);
+  (sheet.querySelector('.wapp') ?? sheet.querySelector('.wx')).focus();
 }
 
 // A cream pill that sits under the current page and glides to whatever you point at.
@@ -164,6 +184,7 @@ export function mountChrome(active) {
     h('div', { class: 'right' }, h('button', { class: 'btn', id: 'connect', type: 'button', text: 'Connect wallet', onclick: () => wallet.toggle() })),
   ));
   document.body.prepend(top);
+  document.body.prepend(h('a', { class: 'skip', href: '#main', text: 'Skip to content' }));
   slider(top.querySelector('nav'));
   // Pages that open on a blue section get a see-through header that floats over the engraving,
   // then turns into a frosted bar once the page scrolls.

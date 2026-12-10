@@ -3,11 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d22c4">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <title>Rules · Janus</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<main>
+<main id="main" tabindex="-1">
   <section class="pagehead" data-face="bear"><div class="wrap"><p class="eyebrow">Rules and fees</p><h1>No <em>fine print.</em></h1><p class="lede">What a side means, where every fee goes, and the risks, in plain words.</p></div></section>
 
   <section class="section tight"><div class="wrap">
@@ -22,7 +26,7 @@
     <div class="calc">
       <div>
         <p class="note" style="margin:0 0 8px">Trading fee tier</p><div class="chips" id="tiers"></div>
-        <p class="note" style="margin:22px 0 8px">Amount traded</p><input id="amt" inputmode="decimal" value="1000" style="max-width:200px">
+        <label class="note" for="amt" style="display:block;margin:22px 0 8px">Amount traded</label><input id="amt" name="amt" inputmode="decimal" autocomplete="off" value="1000" style="max-width:200px">
         <p class="note" style="margin:22px 0 8px">Where the price is</p><div class="chips" id="phase"></div>
         <p class="note" style="margin-top:22px">Liquidity providers earn an extra fee once a coin passes the LP line (142.6x its opening price). That fee is experimental and the protocol may change it.</p>
       </div>

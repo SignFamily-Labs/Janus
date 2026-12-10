@@ -3,11 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d22c4">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <title>Launch · Janus</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<main>
+<main id="main" tabindex="-1">
   <section class="pagehead" data-face="bull"><div class="wrap">
     <p class="eyebrow">Launch</p>
     <h1>One transaction. <em>One side.</em></h1>
@@ -23,14 +27,14 @@
       </div>
       <div class="lstep"><h3><i>ii</i> The coin</h3>
         <div class="fields">
-          <div class="fields two"><label>Name<input id="name" maxlength="64" autocomplete="off" placeholder="Janus Bull Coin"></label><label>Symbol<input id="symbol" maxlength="17" autocomplete="off" placeholder="JBULL"></label></div>
-          <label>Description<textarea id="desc" rows="3" maxlength="440" placeholder="What is it? Why does it exist?"></textarea></label>
-          <label class="drop" for="image"><span class="av" id="drop-av">+</span><span><b style="color:var(--ink)">Add an image</b><br><span class="muted" style="font-size:13px">PNG, JPEG, WebP or GIF, 2 MB max. Fixed at launch.</span></span><input id="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
-          <fieldset class="socials"><legend>Links <span class="muted">optional · shown on the coin page and wherever it's listed</span></legend>
-            <label class="socf"><span class="soc-name">X (Twitter)</span><span class="soc"><span class="soc-i twitter" data-icon="twitter"></span><input id="soc-twitter" autocomplete="off" spellcheck="false" placeholder="@handle or x.com/…"></span></label>
-            <label class="socf"><span class="soc-name">Telegram</span><span class="soc"><span class="soc-i telegram" data-icon="telegram"></span><input id="soc-telegram" autocomplete="off" spellcheck="false" placeholder="t.me/group or @group"></span></label>
-            <label class="socf"><span class="soc-name">Website</span><span class="soc"><span class="soc-i website" data-icon="website"></span><input id="soc-website" autocomplete="off" spellcheck="false" inputmode="url" placeholder="yourcoin.xyz"></span></label>
-            <label class="socf"><span class="soc-name">Discord</span><span class="soc"><span class="soc-i discord" data-icon="discord"></span><input id="soc-discord" autocomplete="off" spellcheck="false" placeholder="discord.gg/invite"></span></label>
+          <div class="fields two"><label>Name<input id="name" name="name" maxlength="64" autocomplete="off" placeholder="Janus Bull Coin"></label><label>Symbol<input id="symbol" name="symbol" maxlength="17" autocomplete="off" placeholder="JBULL"></label></div>
+          <label>Description<textarea id="desc" name="desc" rows="3" maxlength="440" placeholder="What is it? Why does it exist?"></textarea></label>
+          <label class="drop" for="image"><span class="av" id="drop-av">+</span><span><b style="color:var(--ink)">Add an image</b><br><span class="muted" style="font-size:13px">PNG, JPEG, WebP or GIF, 2 MB max. Fixed at launch.</span></span><input id="image" name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+          <fieldset class="socials"><legend>Links <span class="muted">optional · shown on the coin page and wherever it’s listed</span></legend>
+            <label class="socf"><span class="soc-name">X (Twitter)</span><span class="soc"><span class="soc-i twitter" data-icon="twitter"></span><input id="soc-twitter" name="soc-twitter" autocomplete="off" spellcheck="false" placeholder="@handle or x.com/…"></span></label>
+            <label class="socf"><span class="soc-name">Telegram</span><span class="soc"><span class="soc-i telegram" data-icon="telegram"></span><input id="soc-telegram" name="soc-telegram" autocomplete="off" spellcheck="false" placeholder="t.me/group or @group"></span></label>
+            <label class="socf"><span class="soc-name">Website</span><span class="soc"><span class="soc-i website" data-icon="website"></span><input id="soc-website" name="soc-website" autocomplete="off" spellcheck="false" inputmode="url" placeholder="yourcoin.xyz"></span></label>
+            <label class="socf"><span class="soc-name">Discord</span><span class="soc"><span class="soc-i discord" data-icon="discord"></span><input id="soc-discord" name="soc-discord" autocomplete="off" spellcheck="false" placeholder="discord.gg/invite"></span></label>
             <p class="note" id="socnote" style="margin:0"></p>
           </fieldset>
         </div>
@@ -39,7 +43,7 @@
         <div class="fields">
           <div><div class="note" style="margin-bottom:10px">Paired with. Fees are paid in this asset.</div><div class="pgroups" id="pairs"></div><p class="note" id="pairnote" style="margin:10px 0 0"></p></div>
           <div><div class="note" style="margin-bottom:8px">Trading fee on every trade</div><div class="chips" id="fees"></div><p class="note" id="feenote" style="margin:10px 0 0"></p></div>
-          <label>First buy (optional, paid in the pair asset)<input id="buy" inputmode="decimal" placeholder="0"></label>
+          <label>First buy (optional, paid in the pair asset)<input id="buy" name="buy" inputmode="decimal" placeholder="0"></label>
           <details><summary class="note" style="cursor:pointer">Advanced: anti-snipe fee</summary><div class="chips" id="windows" style="margin-top:12px"></div><p class="note" style="margin:10px 0 0">Early buys pay a higher fee that falls to the normal fee over the window you pick. The extra goes to the creator side.</p></details>
           <p class="note" id="row" style="margin:0"></p>
         </div>
@@ -47,12 +51,12 @@
       <div class="lstep"><h3><i>iv</i> Where the fees go</h3>
         <div class="splitbar"><i style="flex:10;background:#0f137a"></i><i style="flex:60;background:#4f54e6"></i><i style="flex:30;background:#aeb0ee"></i></div>
         <div class="legend"><div><span class="sw" style="background:#0f137a"></span>Janus<b>10%</b></div><div><span class="sw" style="background:#4f54e6"></span>You, the creator<b>60%</b></div><div><span class="sw" style="background:#aeb0ee"></span>Your holders, paid in the pair asset<b>30%</b></div></div>
-        <p class="note" style="margin-top:14px">This is the creator side of each fee, set for good at launch, and the trading fee can't be lowered later. A small 0.4% protocol fee comes off every trade. Liquidity is locked for good and the supply has no owner.</p>
+        <p class="note" style="margin-top:14px">This is the creator side of each fee, set for good at launch, and the trading fee can’t be lowered later. A small 0.4% protocol fee comes off every trade. Liquidity is locked for good and the supply has no owner.</p>
       </div>
       <div class="lstep" style="border:0"><h3><i>v</i> Confirm</h3>
-        <label class="check"><input type="checkbox" id="risk"><span>I understand prices are set only by trading, a coin can fall to almost nothing, Bear is a game and not a short, and nothing here is a promise of yield.</span></label>
+        <label class="check"><input type="checkbox" id="risk" name="risk"><span>I understand prices are set only by trading, a coin can fall to almost nothing, Bear is a game and not a short, and nothing here is a promise of yield.</span></label>
         <div style="display:flex;gap:12px;margin-top:20px;flex-wrap:wrap"><button class="btn primary lg" id="launch" type="button" disabled>Launch coin</button></div>
-        <p class="note" id="need" style="margin:12px 0 0"></p>
+        <p class="note" id="need" style="margin:12px 0 0" aria-live="polite"></p>
         <p class="status" id="status" role="status"></p>
         <div id="success"></div>
       </div>
@@ -68,6 +72,6 @@
     </aside>
   </div>
 </main>
-<script type="module" src="launch.bundle.js?v=15"></script>
+<script type="module" src="launch.bundle.js?v=16"></script>
 </body>
 </html>

@@ -93,7 +93,7 @@ export async function mountClaims(box, { coin, wallet, h, site, cfg, quoteLabel,
     const has = rows.length > 0;
     onEmpty?.(!has);
     if (!has && compact) { box.replaceChildren(); return; }
-    const status = st.msg ? h('p', { class: 'cstatus ' + st.kind }, st.msg, st.hash ? h('a', { href: 'https://elysium.kinetiq.xyz/tx/' + st.hash, target: '_blank', rel: 'noopener noreferrer', text: ' View ↗' }) : null) : null;
+    const status = st.msg ? h('p', { class: 'cstatus ' + st.kind, role: 'status' }, st.msg, st.hash ? h('a', { href: 'https://elysium.kinetiq.xyz/tx/' + st.hash, target: '_blank', rel: 'noopener noreferrer', text: ' View ↗' }) : null) : null;
     box.replaceChildren(...(has ? rows : [h('p', { class: 'note', style: 'margin:0', text: r.me ? 'Nothing to claim on this coin right now.' : 'Connect your wallet to see fees you can claim.' })]), status ?? '');
   }
 

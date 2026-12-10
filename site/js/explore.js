@@ -52,10 +52,16 @@ function renderLane() {
 
 function show() {
   $('#view-janus').hidden = st.tab !== 'janus'; $('#view-lane').hidden = st.tab !== 'lane';
-  $('#tab-janus').setAttribute('aria-selected', st.tab === 'janus'); $('#tab-lane').setAttribute('aria-selected', st.tab === 'lane');
+  for (const [id, t] of [['#tab-janus', 'janus'], ['#tab-lane', 'lane']]) { const b = $(id); b.setAttribute('aria-selected', String(st.tab === t)); b.tabIndex = st.tab === t ? 0 : -1; }
+  const u = new URL(location.href); if (st.tab === 'lane') u.searchParams.set('tab', 'lane'); else u.searchParams.delete('tab'); history.replaceState(null, '', u);
 }
-$('#tab-janus').onclick = () => { st.tab = 'janus'; show(); };
-$('#tab-lane').onclick = () => { st.tab = 'lane'; show(); };
+const pick = (t, focus) => { st.tab = t; show(); if (focus) $(t === 'janus' ? '#tab-janus' : '#tab-lane').focus(); };
+$('#tab-janus').onclick = () => pick('janus');
+$('#tab-lane').onclick = () => pick('lane');
+$('.tabs').addEventListener('keydown', (e) => {
+  if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) { e.preventDefault(); pick(e.key === 'Home' ? 'janus' : e.key === 'End' ? 'lane' : st.tab === 'janus' ? 'lane' : 'janus', true); }
+});
+for (const [p, t] of [['#view-janus', '#tab-janus'], ['#view-lane', '#tab-lane']]) { $(p).setAttribute('role', 'tabpanel'); $(p).setAttribute('aria-labelledby', t.slice(1)); }
 $('#sort').onchange = (e) => { st.sort = e.target.value; renderJanus(); if (st.lane) renderLane(); };
 show();
 

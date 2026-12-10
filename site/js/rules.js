@@ -1,4 +1,6 @@
-import { mountChrome, h, $ } from './common.js';
+import { mountChrome, h, $, fmt } from './common.js';
+const USD2 = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const USD0 = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 });
 mountChrome('/rules');
 
 // Montra's published tiers (docs, Fees): percent of volume. creator = creator side before / after the LP line.
@@ -11,11 +13,11 @@ function render() {
   const creator = t.creator[st.past], lp = st.past ? t.lp : 0;
   const rows = [['Protocol', 0.4, '#cfc6a4'], ...(lp ? [['Liquidity providers', lp, '#a39b7c']] : []), ...SPLIT.map(([n, s, c]) => [n + ' (' + s * 100 + '% of creator side)', creator * s, c])];
   const total = st.tier;
-  const usd = (p) => '$' + ((amt * p) / 100).toFixed(2);
+  const usd = (p) => USD2.format((amt * p) / 100);
   $('#out').replaceChildren(
-    h('h3', { text: `On ${'$' + amt.toLocaleString('en-US')} traded at ${st.tier}%` }),
+    h('h3', { text: `On ${USD0.format(amt)} traded at ${st.tier}%` }),
     h('div', { class: 'splitbar', style: 'height:14px' }, rows.map(([n, p, c]) => h('i', { style: `flex:${p};background:${c}`, title: n }))),
-    h('div', { class: 'legend' }, rows.map(([n, p, c]) => h('div', {}, h('span', { class: 'sw', style: `background:${c}` }), n, h('b', { text: usd(p) + ' · ' + p.toFixed(2) + '%' })))),
+    h('div', { class: 'legend' }, rows.map(([n, p, c]) => h('div', {}, h('span', { class: 'sw', style: `background:${c}` }), n, h('b', { text: usd(p) + ' · ' + fmt.share(p, 2) })))),
     h('p', { class: 'note', style: 'margin-top:16px', text: `The ${total}% fee is shown as the headline rate. Past the LP line the pool also pays liquidity providers, so the creator side is a little smaller. Figures are the protocol's published splits, rounded.` }),
   );
 }

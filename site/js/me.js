@@ -40,7 +40,7 @@ async function render() {
 }
 // Creator shares, Janus's slot and holder rewards, across the coins this wallet launched or holds.
 async function fees(a, coins, mine, holdings, box) {
-  const [m, cfg, site] = await Promise.all([import('../trade.bundle.js?v=3'), get('/api/config'), fetch('site.json').then((r) => r.json())]);
+  const [m, cfg, site] = await Promise.all([import('../trade.bundle.js?v=4'), get('/api/config'), fetch('site.json').then((r) => r.json())]);
   const isTreasury = site.treasury && a.toLowerCase() === site.treasury.toLowerCase();
   const pick = new Map((isTreasury ? coins : mine).map((c) => [c.address, c]));
   for (const x of holdings.slice(0, 40)) if (!pick.has(x.address)) pick.set(x.address, null);

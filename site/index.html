@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d22c4">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <title>Janus · Pick a side</title>
 <meta name="description" content="Janus is a launchpad on Elysium where every coin joins the Bulls or the Bears.">
 <meta property="og:title" content="Janus · Pick a side">
@@ -11,7 +15,7 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body class="home">
-<main>
+<main id="main" tabindex="-1">
   <section class="hero onblue" id="hero">
     <div class="wrap hero-body">
       <span class="kicker"><i>▲</i>Live on Elysium</span>
@@ -43,9 +47,9 @@
     <div class="wrap reveal">
       <div class="panel" id="panel">
         <div class="panel-head">
-          <div><h3>The board</h3><p id="board-sub">Live from Elysium</p></div>
+          <div><h2>The board</h2><p id="board-sub">Live from Elysium</p></div>
           <div class="finder" id="finder">
-            <label class="search"><span aria-hidden="true">⌕</span><input id="find" type="search" placeholder="Paste a coin address or search a name" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list"></label>
+            <label class="search"><span aria-hidden="true">⌕</span><input id="find" type="search" placeholder="Paste a coin address or search a name…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list"></label>
             <div class="find-list" id="find-list" role="listbox" hidden></div>
           </div>
           <div class="seg" role="group" aria-label="Show"><button type="button" class="on" data-show="both">Both</button><button type="button" data-show="bull">Bulls</button><button type="button" data-show="bear">Bears</button></div>

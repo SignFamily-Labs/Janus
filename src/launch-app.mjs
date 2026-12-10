@@ -37,7 +37,14 @@ async function boot() {
   for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = SOCIAL_ICONS[el.dataset.icon] ?? '';
   for (const id of ['name', 'symbol', 'desc', 'buy', 'risk', ...SOCIALS.map((k) => 'soc-' + k)]) $(id).addEventListener('input', refresh);
   $('image').addEventListener('change', (e) => { st.image = e.target.files[0] ?? null; if (st.imgUrl) URL.revokeObjectURL(st.imgUrl); st.imgUrl = st.image ? URL.createObjectURL(st.image) : null; refresh(); });
-  $('launch').addEventListener('click', () => (st.account ? launch() : connect()));
+  $('launch').addEventListener('click', () => {
+    if (st.need?.length) {   // say what is missing and take the visitor to the first gap
+      const el = $(st.need[0]); el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      (el.matches('input,textarea,button') ? el : el.querySelector('button,input') ?? el).focus({ preventScroll: true });
+      $('need').classList.remove('flash'); void $('need').offsetWidth; $('need').classList.add('flash'); return;
+    }
+    return st.account ? launch() : connect();
+  });
   if (wallet.account) setAccount(wallet.account, true);
   if (!st.site.treasury) log('Launching is not open yet. You can still fill the form to preview.', 'warn');
   refresh();
@@ -93,17 +100,19 @@ function refresh() {
   const soc = readSocials();
   $('socnote').textContent = soc.bad.join('. ');
   $('pv-links').replaceChildren(...SOCIALS.filter((k) => soc.links[k]).map((k) => h('span', { class: 'pv-link', text: SOC_LABEL[k] })));
-  const need = [];
-  if (!st.side) need.push('pick a side');
-  if (!nm) need.push('a name');
-  if (!sy) need.push('a symbol');
-  if (!st.image) need.push('an image');
-  if (!row) need.push('a valid pair and fee');
-  if (soc.bad.length) need.push('fix the links');
-  if (!$('risk').checked) need.push('tick the risk note');
+  const need = [], at = [];
+  const miss = (label, el) => { need.push(label); at.push(el); };
+  if (!st.side) miss('pick a side', 'side-bull');
+  if (!nm) miss('a name', 'name');
+  if (!sy) miss('a symbol', 'symbol');
+  if (!st.image) miss('an image', 'image');
+  if (!row) miss('a valid pair and fee', 'pairs');
+  if (soc.bad.length) miss('fix the links', 'soc-' + SOCIALS.find((k) => $('soc-' + k).getAttribute('aria-invalid') === 'true'));
+  if (!$('risk').checked) miss('tick the risk note', 'risk');
+  st.need = at;
   const b = $('launch');
   if (!st.site.treasury) { b.disabled = true; b.textContent = 'Launching is not open yet'; $('need').textContent = ''; return; }
-  b.disabled = need.length > 0;
+  b.disabled = !!st.busy;
   b.textContent = need.length ? 'Launch coin' : st.account ? 'Launch coin' : 'Connect wallet to launch';
   $('need').textContent = need.length ? 'Still needed: ' + need.join(', ') + (st.account ? '.' : ', then connect your wallet.') : st.account ? 'Ready. You will confirm in your wallet.' : 'Everything is filled in. Connect your wallet to launch.';
 }
@@ -148,7 +157,7 @@ async function upload() {
 
 async function launch() {
   try {
-    $('launch').disabled = true; $('success').replaceChildren();
+    st.busy = true; $('launch').disabled = true; $('success').replaceChildren();
     const row = st.row, q = st.quote;
     const buy = $('buy').value.trim() ? parseUnits($('buy').value.trim(), q.decimals) : 0n;
     // Confirm the signing account now (the visitor pressed Launch), not on page load.
@@ -185,7 +194,7 @@ async function launch() {
     const text = encodeURIComponent(`Just launched $${sym} on Janus. I picked a side. #Elysium`);
     $('success').replaceChildren(h('div', { class: 'success' }, h('h3', { text: 'Launched.' }), h('p', { class: 'muted', style: 'margin:0', text: `$${sym} is live on Elysium. It can take a minute to show on the board.` }),
       h('div', { class: 'acts' }, token ? h('a', { class: 'btn primary', href: '/coin?a=' + token, text: 'Open your coin' }) : null, token ? h('a', { class: 'btn', href: '/coin?a=' + token, text: 'Open your coin →' }) : null, h('a', { class: 'btn', href: `https://x.com/intent/tweet?text=${text}`, target: '_blank', rel: 'noopener noreferrer', text: 'Share on X ↗' }))));
-  } catch (e) { fail(e); refresh(); }
+  } catch (e) { st.busy = false; fail(e); refresh(); }
 }
 
 boot().catch(fail);

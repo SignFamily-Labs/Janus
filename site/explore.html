@@ -3,11 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d22c4">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <title>Explore · Janus</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<main>
+<main id="main" tabindex="-1">
   <section class="pagehead"><div class="wrap">
     <p class="eyebrow">Explore</p>
     <h1>The <em>board</em></h1>
@@ -16,13 +20,13 @@
   <div class="ticker strip" aria-label="Most traded coins on Elysium"><div class="ticker-track" id="ticker-track"></div></div>
   <section class="section tight"><div class="wrap">
     <div class="controls">
-      <div class="tabs" role="tablist"><button role="tab" id="tab-janus" aria-selected="true">Janus coins</button><button role="tab" id="tab-lane" aria-selected="false">Stock and 3x markets</button></div>
+      <div class="tabs" role="tablist" aria-label="Markets"><button type="button" role="tab" id="tab-janus" aria-selected="true" aria-controls="view-janus">Janus coins</button><button type="button" role="tab" id="tab-lane" aria-selected="false" aria-controls="view-lane" tabindex="-1">Stock and 3x markets</button></div>
       <label class="muted" style="font-size:13px">Sort <select id="sort"><option value="volume24hUsd">24h volume</option><option value="marketCapUsd">Market cap</option><option value="launchedAt">Newest</option><option value="holders">Holders</option></select></label>
     </div>
     <div id="view-janus">
       <div class="cols">
-        <div><div class="col-head"><h3 class="bull-t">▲ Bulls</h3><span class="muted" id="n-bull"></span></div><div class="tiles" id="col-bull"></div></div>
-        <div><div class="col-head"><h3 class="bear-t">Bears ▼</h3><span class="muted" id="n-bear"></span></div><div class="tiles" id="col-bear"></div></div>
+        <div><div class="col-head"><h2 class="bull-t">▲ Bulls</h2><span class="muted" id="n-bull"></span></div><div class="tiles" id="col-bull"></div></div>
+        <div><div class="col-head"><h2 class="bear-t">Bears ▼</h2><span class="muted" id="n-bear"></span></div><div class="tiles" id="col-bear"></div></div>
       </div>
     </div>
     <div id="view-lane" hidden>
