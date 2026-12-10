@@ -7,10 +7,6 @@ export const market = () => (feed ??= fetch('/api/sol/market').then((r) => { if 
 
 export const dexUrl = (t) => t.url ?? `https://dexscreener.com/solana/${t.mint}`;
 export const tokAvatar = (t, size) => solAvatar({ image: t.icon, symbol: t.symbol }, size);
-const LAUNCHPAD = { 'pump.fun': 'pump.fun', 'met-dbc': 'Meteora DBC', 'bonk.fun': 'bonk.fun', letsbonk: 'bonk.fun', raydium: 'LaunchLab', 'launchlab': 'LaunchLab', moonshot: 'Moonshot', believe: 'Believe', 'bags.fm': 'Bags', bags: 'Bags' };
-export const padName = (p) => (p ? LAUNCHPAD[p] ?? p : null);
-const DEX = { pumpswap: 'PumpSwap', raydium: 'Raydium', meteora: 'Meteora', orca: 'Orca', pumpfun: 'pump.fun', launchlab: 'LaunchLab' };
-export const dexName = (d) => DEX[d] ?? d;
 
 // A coin's age from its first pool, short: 4m, 3h, 2d.
 export function age(at) {

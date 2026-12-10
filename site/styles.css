@@ -685,11 +685,6 @@ h1,h2,h3{overflow-wrap:break-word}
 .chip.ghost:hover{border-color:transparent}
 
 /* Home: Solana right now */
-.mstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
-.mstats>div{display:grid;gap:6px;min-width:0}
-.mstats span{font:var(--fs-12) var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
-.mstats b{font:400 var(--fs-40)/1 var(--serif);letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
-.mstats small{font:var(--fs-12) var(--mono);color:var(--ink3)}
 .mkt3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 .mkt3 .col-head h3{font-size:var(--fs-26)}
 .mkt3 .mrow{grid-template-columns:22px 36px minmax(0,1fr) auto;gap:10px;padding:11px 2px}
@@ -698,21 +693,23 @@ h1,h2,h3{overflow-wrap:break-word}
 .pad{padding:14px 2px;margin:0}
 .row.ext .nm b::after{content:" ↗";font-weight:400;color:var(--ink3);font-size:.8em}
 .tag{font:var(--fs-12) var(--mono);padding:1px 7px;border-radius:var(--pill);border:1px solid var(--line2);color:var(--ink2);margin-left:6px;white-space:nowrap}
-.pads{display:grid;gap:10px;margin-top:14px}
-.padrow{display:grid;grid-template-columns:28px 150px minmax(0,1fr) 92px 70px;gap:12px;align-items:center;font:var(--fs-14) var(--sans)}
-.padrow img{width:28px;height:28px;border-radius:50%;outline:1px solid oklch(0 0 0 / .1);background:#fff}
-.padrow .bar{height:12px;background:var(--line2);border-radius:2px;overflow:hidden}
-.padrow .bar i{display:block;height:100%;background:var(--blue);border-radius:0 4px 4px 0;min-width:2px;transition:width .8s var(--ease)}
-.padrow .v{text-align:right;font:var(--fs-14) var(--mono);font-variant-numeric:tabular-nums}
-.padrow .c{text-align:right;font:var(--fs-12) var(--mono)}
 .stockgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:28px}
 .stk{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:14px;border:1.5px solid var(--line2);border-radius:var(--r);background:var(--cream);text-decoration:none;color:var(--ink);transition:border-color .2s}
 .stk:hover{border-color:var(--blue)}
 .stk .av{width:36px;height:36px;grid-row:1/3}
 .stk b{font-weight:600}.stk small{font:var(--fs-12) var(--mono);color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stk .p{text-align:right;font:var(--fs-14) var(--mono);font-variant-numeric:tabular-nums}.stk .c{text-align:right;font:var(--fs-12) var(--mono)}
-@media(max-width:1000px){.mkt3{grid-template-columns:minmax(0,1fr)}.stockgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.mstats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:560px){.padrow{grid-template-columns:24px minmax(0,1fr) 80px 56px}.padrow .bar{display:none}.padrow img{width:24px;height:24px}.mstats b{font-size:var(--fs-26)}.stockgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1000px){.mkt3{grid-template-columns:minmax(0,1fr)}.stockgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.stockgrid{grid-template-columns:minmax(0,1fr)}}
 
 /* hidden always wins over display rules */
 [hidden]{display:none!important}
+
+/* Top stats: Solana market numbers */
+.stats4 b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.stats4 small{display:block;margin-top:16px;font:var(--fs-12) var(--mono);color:var(--ink3)}
+@media(max-width:560px){.stats4 b{font-size:var(--fs-40)}}
+.btn:disabled{transform:none!important;box-shadow:none!important}
+.btn.primary:disabled:hover{background:var(--blue)}
+.stats4 small span::after{content:none}
+.stats4 small,.stats4 small span{font:var(--fs-12) var(--mono);letter-spacing:.04em;text-transform:uppercase}

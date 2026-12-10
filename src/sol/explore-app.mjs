@@ -3,7 +3,7 @@ import { page } from './page.mjs';
 import { fmt, h, $ } from '../../site/js/common.js';
 import { solContext, janusCoins, founders, coinHref, solAvatar, fmtSol, fmtPct } from './board.mjs';
 import { ticker } from './ticker.mjs';
-import { market, tokAvatar, dexUrl, padName, dexName, age, chg, usd } from './market.mjs';
+import { market, tokAvatar, dexUrl, age, chg, usd } from './market.mjs';
 
 page('/explore');
 const st = { sort: 'mcap', coins: [], firsts: {} };
@@ -38,16 +38,17 @@ $('#sort').addEventListener('change', (e) => { st.sort = e.target.value; render(
 // Solana markets tab.
 const q = new URLSearchParams(location.search);
 const LISTS = [
-  { k: 'trending', l: 'Trending', src: 'Launchpad', note: 'Jupiter’s top trending coins over the last hour, stablecoins and stocks left out.' },
-  { k: 'boosted', l: 'Hot on DexScreener', src: 'DEX', note: 'The most boosted Solana coins on DexScreener. Boosts are paid promotion, not a signal of quality.' },
-  { k: 'fresh', l: 'Just launched', src: 'Launchpad', note: 'The newest Solana coins with an image and a few holders, from every launchpad. Most new coins go to zero.' },
+  { k: 'trending', l: 'Trending', src: 'Holders', note: 'Jupiter’s top trending coins over the last hour, stablecoins and stocks left out.' },
+  { k: 'boosted', l: 'Hot on DexScreener', src: 'Boosts', note: 'The most boosted Solana coins on DexScreener. Boosts are paid promotion, not a signal of quality.' },
+  { k: 'fresh', l: 'Just launched', src: 'Age · holders', note: 'The newest Solana coins with an image and a few holders, from across Solana. Most new coins go to zero.' },
   { k: 'stocks', l: 'xStocks', src: 'Ticker', note: 'Tokenized stocks on Solana, most traded first. Meteora accepts every one as a pair; Janus opens with the most traded.' },
 ];
 const mt = { tab: q.get('tab') === 'market' ? 'market' : 'janus', list: LISTS.some((x) => x.k === q.get('list')) ? q.get('list') : 'trending', data: null };
 function srcCell(t) {
   if (mt.list === 'stocks') return t.symbol;
-  if (mt.list === 'boosted') return dexName(t.dex);
-  return (padName(t.launchpad) ?? '–') + (mt.list === 'fresh' && t.createdAt ? ' · ' + age(t.createdAt) + ' ago' : '');
+  if (mt.list === 'boosted') return t.boosts == null ? '–' : fmt.int(t.boosts);
+  const holders = t.holders == null ? '–' : fmt.int(t.holders);
+  return mt.list === 'fresh' && t.createdAt ? age(t.createdAt) + ' · ' + holders : holders;
 }
 function renderMarket() {
   const def = LISTS.find((x) => x.k === mt.list);

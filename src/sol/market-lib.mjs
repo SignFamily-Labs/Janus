@@ -1,4 +1,5 @@
-// Solana market feed for the home page: SOL price, chain stats, launchpad volumes,
+// Solana market feed for the home page: SOL price, chain stats, total launchpad volume (no names: Janus never
+// names other launchpads),
 // trending coins (Jupiter), boosted coins (DexScreener), fresh launches and tokenized stocks.
 // Every source is public and keyless. One failed source leaves its section empty; the rest still ship.
 import xs from './xstocks.json' with { type: 'json' };
@@ -26,7 +27,7 @@ export function jupToken(t) {
     mint: t.id, symbol: String(t.symbol ?? '').slice(0, 16), name: String(t.name ?? '').slice(0, 48), icon: https(t.icon),
     price: num(t.usdPrice), mcap: num(t.mcap), vol24h: vol24(t),
     change1h: num(t.stats1h?.priceChange), change24h: num(t.stats24h?.priceChange),
-    holders: num(t.holderCount), launchpad: t.launchpad && t.launchpad !== 'blank' ? String(t.launchpad) : null,
+    holders: num(t.holderCount),
     createdAt: t.firstPool?.createdAt ?? t.createdAt ?? null, organic: t.organicScoreLabel ?? null,
   };
 }
@@ -44,7 +45,7 @@ export function geckoTrending(r, n = 12) {
     seen.add(t.address);
     out.push({ mint: t.address, symbol: String(t.symbol ?? '').slice(0, 16), name: String(t.name ?? '').slice(0, 48), icon: https(t.image_url),
       price: num(a.base_token_price_usd), mcap: num(a.market_cap_usd ?? a.fdv_usd), vol24h: num(a.volume_usd?.h24) ?? 0,
-      change1h: num(a.price_change_percentage?.h1), change24h: num(a.price_change_percentage?.h24), holders: null, launchpad: null, createdAt: a.pool_created_at ?? null });
+      change1h: num(a.price_change_percentage?.h1), change24h: num(a.price_change_percentage?.h24), holders: null, createdAt: a.pool_created_at ?? null });
     if (out.length >= n) break;
   }
   return out;
@@ -75,17 +76,19 @@ export function boostedFrom(boosts, pairs, n = 10) {
       mint: b.tokenAddress, symbol: String(p.baseToken.symbol ?? '').slice(0, 16), name: String(p.baseToken.name ?? '').slice(0, 48),
       icon: https(p.info?.imageUrl) ?? null, price: num(p.priceUsd), mcap: num(p.marketCap ?? p.fdv),
       vol24h: num(p.volume?.h24) ?? 0, change1h: num(p.priceChange?.h1), change24h: num(p.priceChange?.h24),
-      dex: String(p.dexId ?? ''), url: https(p.url), boosts: num(b.totalAmount),
+      url: https(p.url), boosts: num(b.totalAmount),
     });
     if (out.length >= n) break;
   }
   return out;
 }
 
-export function launchpadsFrom(overview, n = 6) {
+// All Solana launchpads together, as one number: 24h volume and its change on the day before.
+export function launchpadsFrom(overview) {
   const ps = (overview?.protocols ?? []).filter((p) => p.category === 'Launchpad' && num(p.total24h) > 0);
-  ps.sort((a, b) => b.total24h - a.total24h);
-  return ps.slice(0, n).map((p) => ({ name: p.name === 'Meteora Dynamic Bonding Curve' ? 'Meteora DBC' : p.name, vol24h: num(p.total24h), change1d: num(p.change_1d), logo: https(p.logo) }));
+  if (!ps.length) return null;
+  const now = ps.reduce((n, p) => n + num(p.total24h), 0), prev = ps.reduce((n, p) => n + (num(p.total48hto24h) ?? 0), 0);
+  return { vol24h: now, change1d: prev > 0 ? (now / prev - 1) * 100 : null };
 }
 
 // Pull everything. get(url) returns parsed JSON or throws.

@@ -30,11 +30,11 @@
   </section>
 
   <section class="wrap">
-    <div class="stats4">
-      <div><span>Janus coins</span><b id="s-coins">…</b></div>
-      <div><span>SOL in bonding curves</span><b id="s-raised">…</b></div>
-      <div><span>Bull coins</span><b id="s-bull">…</b></div>
-      <div><span>Bear coins</span><b id="s-bear">…</b></div>
+    <div class="stats4 mtop">
+      <div><span>SOL price</span><b id="m-sol">…</b><small id="m-sol-c"></small></div>
+      <div><span>DEX volume, 24h</span><b id="m-dex">…</b><small id="m-dex-c"></small></div>
+      <div><span>Launchpad volume, 24h</span><b id="m-pads">…</b><small id="m-pads-c"></small></div>
+      <div><span>Value locked</span><b id="m-tvl">…</b><small>across Solana DeFi</small></div>
     </div>
     <hr class="dash">
     <div class="statement reveal">
@@ -51,21 +51,10 @@
           <a class="btn" href="/explore?tab=market"><span>All Solana markets</span><i class="arr">→</i></a>
         </div>
         <div class="panel-body">
-          <div class="pcell mstats">
-            <div><span>SOL price</span><b id="m-sol">…</b><small id="m-sol-c"></small></div>
-            <div><span>DEX volume, 24h</span><b id="m-dex">…</b><small id="m-dex-c"></small></div>
-            <div><span>Launchpad volume, 24h</span><b id="m-pads">…</b><small id="m-pads-c"></small></div>
-            <div><span>Value locked</span><b id="m-tvl">…</b><small>across Solana DeFi</small></div>
-          </div>
           <div class="mkt3">
             <div class="pcell"><div class="col-head"><h3>Trending</h3><span class="muted">Jupiter, last hour</span></div><div id="m-trend"><p class="muted fs-14 pad">Loading…</p></div></div>
             <div class="pcell"><div class="col-head"><h3>Hot on <em>DexScreener</em></h3><span class="muted">Most boosted</span></div><div id="m-boost"><p class="muted fs-14 pad">Loading…</p></div></div>
-            <div class="pcell"><div class="col-head"><h3>Just <em>launched</em></h3><span class="muted">Every launchpad</span></div><div id="m-fresh"><p class="muted fs-14 pad">Loading…</p></div></div>
-          </div>
-          <div class="pcell" id="pads-cell">
-            <div class="col-head"><h3>Launchpads <em>today</em></h3><span class="muted">24h volume, DefiLlama</span></div>
-            <div class="pads" id="m-padlist"></div>
-            <p class="mfoot"><span class="muted fs-14">Janus joins this list at mainnet. Every Janus coin also picks a side.</span><a href="/launch">Launch on Janus →</a></p>
+            <div class="pcell"><div class="col-head"><h3>Just <em>launched</em></h3><span class="muted">Across Solana</span></div><div id="m-fresh"><p class="muted fs-14 pad">Loading…</p></div></div>
           </div>
         </div>
       </div>

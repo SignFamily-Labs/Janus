@@ -9,7 +9,7 @@ import { SOCIAL_ICONS } from '../../site/js/social-icons.js';
 import { cleanSocial } from '../launch-lib.mjs';
 import xs from './xstocks.json' with { type: 'json' };
 import { buildMetadata, quoteFor, SIDE_LABEL, solRefusal, dbcFeeShares } from './sol-lib.mjs';
-import { janusCoins, coinHref, sideBadge, fmtPct } from './board.mjs';
+import { sideBadge } from './board.mjs';
 import { solWallet } from './wallet.mjs';
 import { solConnect } from './header.mjs';
 
@@ -36,12 +36,10 @@ async function init() {
   const sh = dbcFeeShares(), fee = (st.cfg.feeBps ?? 100) / 100;
   $('pv-fee').textContent = fee + '%';
   $('pv-share').textContent = +(fee * 0.8 * sh.creatorPct / 100).toFixed(3) + '% of volume';
-  $('list-k').textContent = st.cfg.net === 'devnet' ? 'Latest Janus coins on devnet' : 'Latest Janus coins';
   st.client.state.getPoolConfig(new PublicKey(st.cfg.configs.SOL)).then((c) => { $('pv-grad').textContent = '≈ ' + Math.round(Number(c.migrationQuoteThreshold) / 1e9) + ' SOL raised'; }).catch(() => { $('pv-grad').textContent = 'When the curve fills'; });
   window.addEventListener('janus:solwallet', refresh);
   await solWallet.restore();
   refresh();
-  loadList();
 }
 
 // Pairs: SOL and USDC, then every xStock Meteora allows, most traded first. A pair is live once it has a config.
@@ -96,8 +94,9 @@ function refresh() {
   if (!$('risk').checked) miss('tick the risk note', 'risk');
   st.need = at;
   const b = $('launch');
-  b.disabled = st.busy;
-  b.textContent = need.length || solWallet.account ? 'Launch coin' : 'Connect wallet to launch';
+  // Faded until every field is filled; then it connects a wallet or launches.
+  b.disabled = st.busy || need.length > 0;
+  b.textContent = st.busy ? 'Launching…' : need.length || solWallet.account ? 'Launch coin' : 'Connect wallet to launch';
   $('need').textContent = need.length ? 'Still needed: ' + need.join(', ') + (solWallet.account ? '.' : ', then connect a Solana wallet.') : solWallet.account ? `Ready. ${solWallet.name} will ask you to approve.` : 'Everything is filled in. Connect a Solana wallet to launch.';
 }
 
@@ -138,7 +137,6 @@ async function onLaunch() {
     $('success').replaceChildren(h('div', { class: 'success' }, h('h3', { text: `$${meta.symbol} is live` }),
       h('p', { class: 'note', text: `${SIDE_LABEL[st.side]} side · mint ${mint.publicKey.toBase58()}` }),
       h('div', { class: 'acts' }, h('a', { class: 'btn primary', href: '/coin?pool=' + pool.toBase58(), text: 'Open coin page' }), h('a', { class: 'btn', href: ex('tx', sig), target: '_blank', rel: 'noopener', text: 'View transaction ↗' }), h('a', { class: 'btn', href: ex('address', pool.toBase58()), target: '_blank', rel: 'noopener', text: 'View pool ↗' }))));
-    loadList(true);
   } catch (e) {
     console.error(e);
     const known = /Image|Name|Symbol|side|upload/i.test(e.message);
@@ -147,14 +145,3 @@ async function onLaunch() {
 }
 
 const toDataUrl = (file) => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(file); });
-
-async function loadList(fresh = false) {
-  const box = $('list');
-  try {
-    const rows = await janusCoins({ fresh });
-    if (!rows.length) { box.replaceChildren(h('p', { class: 'note', text: 'No Janus coins yet. Launch the first.' })); return; }
-    box.replaceChildren(...rows.slice(0, 12).map((r) => h('a', { class: 'crow', href: coinHref(r), style: 'padding:10px 0;border-bottom:1px dashed var(--line2);display:flex;justify-content:space-between;gap:10px;align-items:center;color:inherit;text-decoration:none' },
-      h('span', { style: 'min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, h('b', { text: r.name }), ' ', h('small', { class: 'mono', text: '$' + r.symbol })),
-      h('span', { style: 'display:flex;gap:8px;align-items:center;flex:none' }, sideBadge(r.side), h('small', { class: 'mono', text: fmtPct(r.progress) })))));
-  } catch (e) { console.error(e); box.replaceChildren(h('p', { class: 'note', text: 'Could not load coins right now.' })); }
-}

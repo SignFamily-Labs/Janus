@@ -1,12 +1,12 @@
 // Home page on Solana: Solana right now (live market), the founders, the Bulls vs Bears balance, both columns,
 // closest to graduation, search, and the stocks a coin can pair with.
 import { page } from './page.mjs';
-import { reveal, countUp, fmt, h, $, $$, markSVG } from '../../site/js/common.js';
+import { reveal, fmt, h, $, $$, markSVG } from '../../site/js/common.js';
 import { scene } from '../../site/js/engrave.js';
 import { isPubkey } from './sol-lib.mjs';
 import { solContext, janusCoins, founders, sideTotals, coinHref, solAvatar, sideBadge, fmtSol, fmtPct } from './board.mjs';
 import { ticker } from './ticker.mjs';
-import { market, mktRow, tokAvatar, padName, dexName, age, chg, usd } from './market.mjs';
+import { market, mktRow, tokAvatar, age, chg, usd } from './market.mjs';
 
 page('/');
 reveal();
@@ -56,22 +56,14 @@ async function solanaNow() {
   const m = await market();
   if (m.sol) { $('#m-sol').textContent = usd(m.sol.price); $('#m-sol-c').replaceChildren(chg(m.sol.change24h, ' today')); }
   $('#m-dex').textContent = usd(m.chain?.dexVol24h); $('#m-dex-c').replaceChildren(chg(m.chain?.dexChange1d, ' vs yesterday'));
-  const pads = m.launchpads ?? [], padSum = pads.reduce((n, p) => n + (p.vol24h ?? 0), 0);
-  $('#m-pads').textContent = padSum ? usd(padSum) : '–';
-  $('#m-pads-c').textContent = pads[0] && padSum ? `${pads[0].name} ${Math.round((pads[0].vol24h / padSum) * 100)}% of it` : '';
+  const lp = m.launchpads;
+  $('#m-pads').textContent = lp ? usd(lp.vol24h) : '–'; $('#m-pads-c').replaceChildren(lp ? chg(lp.change1d, ' vs yesterday') : '');
   $('#m-tvl').textContent = usd(m.chain?.tvl);
   $('#mkt-sub').textContent = 'Live market data · updated ' + new Date(m.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
-  $('#m-trend').replaceChildren(...(m.trending.length ? m.trending.slice(0, 8).map((t, i) => mktRow(t, i, t.name + (padName(t.launchpad) ? ' · ' + padName(t.launchpad) : ''))) : [empty('Trending data is busy. Back in a minute.')]));
-  $('#m-boost').replaceChildren(...(m.boosted.length ? m.boosted.slice(0, 8).map((t, i) => mktRow(t, i, t.name + ' · ' + dexName(t.dex))) : [empty('DexScreener is busy. Back in a minute.')]));
-  $('#m-fresh').replaceChildren(...(m.fresh.length ? m.fresh.slice(0, 8).map((t, i) => mktRow({ ...t, change24h: null, change1h: null }, i, `${age(t.createdAt)} ago · ${padName(t.launchpad) ?? 'direct'} · ${fmt.int(t.holders)} holders`)) : [empty('No fresh launches to show right now.')]));
-
-  const top = pads[0]?.vol24h || 1;
-  $('#m-padlist').replaceChildren(...pads.map((p) => h('div', { class: 'padrow' },
-    p.logo ? h('img', { src: p.logo, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : h('span'),
-    h('b', { text: p.name }), h('div', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.max(0.5, (p.vol24h / top) * 100)}%` })),
-    h('span', { class: 'v', text: usd(p.vol24h) }), h('span', { class: 'c' }, chg(p.change1d)))));
-  if (!pads.length) $('#pads-cell').remove();
+  $('#m-trend').replaceChildren(...(m.trending.length ? m.trending.slice(0, 8).map((t, i) => mktRow(t, i)) : [empty('Trending data is busy. Back in a minute.')]));
+  $('#m-boost').replaceChildren(...(m.boosted.length ? m.boosted.slice(0, 8).map((t, i) => mktRow(t, i)) : [empty('DexScreener is busy. Back in a minute.')]));
+  $('#m-fresh').replaceChildren(...(m.fresh.length ? m.fresh.slice(0, 8).map((t, i) => mktRow({ ...t, change24h: null, change1h: null }, i, `${age(t.createdAt)} old · ${fmt.int(t.holders)} holders`)) : [empty('No fresh launches to show right now.')]));
 
   $('#stock-n').textContent = m.stockCount ?? 392;
   $('#stocks').replaceChildren(...m.stocks.slice(0, 12).map((t) => h('a', { class: 'stk', href: `https://jup.ag/tokens/${t.mint}`, target: '_blank', rel: 'noopener noreferrer', title: `${t.name} (${t.symbol}) on Jupiter` },
@@ -84,10 +76,6 @@ async function board(mkt) {
   const coins = await janusCoins();
   ticker($('#ticker-track'), coins, (await mkt.catch(() => null))?.trending ?? []);
   const t = sideTotals(coins), total = coins.length;
-  countUp($('#s-coins'), total, (n) => fmt.int(Math.round(n)));
-  countUp($('#s-raised'), t.bull.raised + t.bear.raised + coins.filter((c) => !c.side).reduce((n, c) => n + c.raised, 0), (n) => fmtSol(n).replace(' SOL', ''));
-  countUp($('#s-bull'), t.bull.count, (n) => fmt.int(Math.round(n)));
-  countUp($('#s-bear'), t.bear.count, (n) => fmt.int(Math.round(n)));
   $('#board-sub').textContent += ` · ${total} Janus ${total === 1 ? 'coin' : 'coins'}`;
 
   const f = founders(coins);
@@ -167,5 +155,5 @@ const mkt = solanaNow().catch((e) => {
 board(mkt).catch((e) => {
   console.error(e);
   $('#founders').replaceChildren(h('p', { class: 'note', text: 'Live data is unavailable right now. Reload to try again.' }));
-  $('#grad-cell').remove(); $('.stats4').remove();
+  $('#grad-cell').remove();
 });

@@ -12,9 +12,10 @@ test('trending drops stocks, stablecoins, slurs and coins with no image', () => 
   assert.deepEqual(out.map((t) => t.symbol), ['DOG']);
 });
 
-test('fresh launches need an image and a few holders; launchpad "blank" reads as none', () => {
+test('fresh launches need an image and a few holders, and never carry a launchpad name', () => {
   const out = freshFrom([tok({ symbol: 'A', holderCount: 2 }), tok({ symbol: 'B', launchpad: 'blank' }), tok({ symbol: 'C', launchpad: 'pump.fun' })]);
-  assert.deepEqual(out.map((t) => [t.symbol, t.launchpad]), [['B', null], ['C', 'pump.fun']]);
+  assert.deepEqual(out.map((t) => t.symbol), ['B', 'C']);
+  assert.ok(out.every((t) => !('launchpad' in t)));
 });
 
 test('stocks keep only xStocks, most traded first', () => {
@@ -31,15 +32,16 @@ test('boosted coins take their deepest pair, skip other chains and unpriced toke
   ];
   const [a, ...rest] = boostedFrom(boosts, pairs);
   assert.equal(rest.length, 0);
-  assert.equal(a.price, 2); assert.equal(a.dex, 'pumpswap'); assert.equal(a.icon, null); assert.equal(a.boosts, 100);
+  assert.equal(a.price, 2); assert.ok(!('dex' in a)); assert.equal(a.icon, null); assert.equal(a.boosts, 100);
 });
 
-test('launchpads: only the Launchpad category, biggest first, short names', () => {
+test('launchpads: one total for the Launchpad category, no names', () => {
   const out = launchpadsFrom({ protocols: [
-    { name: 'Orca', category: 'Dexs', total24h: 9e9 }, { name: 'Meteora Dynamic Bonding Curve', category: 'Launchpad', total24h: 5 },
-    { name: 'pump.fun', category: 'Launchpad', total24h: 80, logo: 'https://l/p.png' }, { name: 'Dead', category: 'Launchpad', total24h: 0 },
+    { name: 'Orca', category: 'Dexs', total24h: 9e9 }, { name: 'A', category: 'Launchpad', total24h: 20, total48hto24h: 25 },
+    { name: 'B', category: 'Launchpad', total24h: 80, total48hto24h: 75 }, { name: 'Dead', category: 'Launchpad', total24h: 0 },
   ] });
-  assert.deepEqual(out.map((p) => p.name), ['pump.fun', 'Meteora DBC']);
+  assert.deepEqual(out, { vol24h: 100, change1d: 0 });
+  assert.equal(launchpadsFrom({ protocols: [] }), null);
 });
 
 test('GeckoTerminal fallback reads tokens from the included list', () => {
