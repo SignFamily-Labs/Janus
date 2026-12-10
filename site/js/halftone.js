@@ -1,34 +1,12 @@
+import { flat, rim, svg } from './marks.js';
 // Engraved scanline halftone: draws a grayscale scene, then re-prints it as horizontal cream lines on ultramarine,
 // thicker where the scene is lighter. If site/img/hero.jpg exists it is used as the scene; otherwise two Janus coins.
 const BLUE = '#1d22c4', CREAM = '#f3eedb';
 
-// A high-contrast grayscale coin face (no colour: the halftone supplies it).
+// Grayscale side coins for the engraving (white = thick cream lines). Same flat heads as the logo.
 function monoCoin(side) {
-  const bull = side === 'bull';
-  let ticks = '';
-  for (let i = 0; i < 120; i++) {
-    const a = (i / 120) * Math.PI * 2;
-    ticks += `M${(200 + Math.cos(a) * 186).toFixed(1)} ${(200 + Math.sin(a) * 186).toFixed(1)}L${(200 + Math.cos(a) * 199).toFixed(1)} ${(200 + Math.sin(a) * 199).toFixed(1)}`;
-  }
-  const tri = bull ? 'M200 92 L292 252 H108 Z' : 'M200 308 L292 148 H108 Z';
-  const tri2 = bull ? 'M200 132 L258 232 H142 Z' : 'M200 268 L258 168 H142 Z';
-  const ring = bull ? 'IANVS · BIFRONS · TAVRVS · ELYSIVM · MMXXVI ·' : 'IANVS · BIFRONS · VRSVS · ELYSIVM · MMXXVI ·';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
-<defs>
-<radialGradient id="f" cx="34%" cy="28%" r="85%"><stop offset="0" stop-color="#9a9a9a"/><stop offset=".55" stop-color="#4a4a4a"/><stop offset="1" stop-color="#151515"/></radialGradient>
-<linearGradient id="r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#bdbdbd"/><stop offset="1" stop-color="#444"/></linearGradient>
-<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8e8e8"/><stop offset="1" stop-color="#7a7a7a"/></linearGradient>
-<path id="p" d="M200 200 m-150 0 a150 150 0 1 1 300 0 a150 150 0 1 1 -300 0"/>
-</defs>
-<circle cx="200" cy="200" r="200" fill="url(#r)"/>
-<path d="${ticks}" stroke="#2a2a2a" stroke-width="3"/>
-<circle cx="200" cy="200" r="182" fill="url(#f)" stroke="#ddd" stroke-width="4"/>
-<circle cx="200" cy="200" r="170" fill="none" stroke="#bbb" stroke-width="1.5"/>
-<text font-family="Times New Roman,serif" font-size="22" letter-spacing="6" fill="#f2f2f2"><textPath href="#p" textLength="930" lengthAdjust="spacing">${ring}</textPath></text>
-<circle cx="200" cy="200" r="128" fill="none" stroke="#cfcfcf" stroke-width="2"/>
-<path d="${tri}" fill="url(#g)" stroke="#fff" stroke-width="6" stroke-linejoin="round"/>
-<path d="${tri2}" fill="#3a3a3a" stroke="#eee" stroke-width="3" stroke-linejoin="round"/>
-</svg>`;
+  const inner = `<circle cx="100" cy="100" r="96" fill="#3a3a3a"/><g transform="translate(100 104) scale(.72) translate(-100 -104)">${flat(side, { fg: '#ffffff', bg: '#262626' })}</g>${rim('#e6e6e6')}`;
+  return svg(inner, 400);
 }
 
 const loadImg = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });

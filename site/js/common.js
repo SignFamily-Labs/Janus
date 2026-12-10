@@ -1,3 +1,4 @@
+import { janusMark } from './coin-mark.js';
 // Shared helpers: API, DOM builder, formatters, header/footer, wallet, reveal.
 export const API = 'https://api.montramarkets.xyz';
 export const MONTRA = 'https://montramarkets.xyz';
@@ -66,8 +67,7 @@ export function sideBadge(side) {
   return h('span', { class: 'badge none', text: 'No side' });
 }
 
-const MARK = `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 2a14 14 0 0 0 0 28z" fill="currentColor"/></svg>`;
-export const markSVG = () => { const t = document.createElement('template'); t.innerHTML = MARK; return t.content.firstChild; };
+export const markSVG = () => janusMark();
 
 // Wallet. Janus never touches the wallet until the visitor clicks Connect. After that it remembers the
 // connected address (localStorage) and shows it on every page WITHOUT asking the wallet again: some
