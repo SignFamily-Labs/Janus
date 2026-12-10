@@ -25,15 +25,17 @@ async function boot() {
   st.cfg = await (await fetch(st.site.api + '/api/config')).json();
   st.chain = defineChain({ id: st.site.chainId, name: 'Elysium', nativeCurrency: { name: 'HYPE', symbol: 'HYPE', decimals: 18 }, rpcUrls: { default: { http: [st.site.rpc] } } });
   st.pub = createPublicClient({ chain: st.chain, transport: http(st.site.rpc) });
-  const btn = $('connect'); const fresh = btn.cloneNode(true); btn.replaceWith(fresh); fresh.addEventListener('click', connect);
+  const btn = $('connect'); const fresh = btn.cloneNode(true); btn.replaceWith(fresh); fresh.addEventListener('click', () => (wallet.account ? wallet.disconnect() : connect()));
+  // The header wallet reads the account a moment after load; follow it so the form never misses it.
+  window.addEventListener('janus:wallet', () => { if (wallet.account) setAccount(wallet.account, true); else { st.account = null; st.wallet = null; } refresh(); });
   for (const s of ['bull', 'bear']) $('side-' + s).addEventListener('click', () => { st.side = s; refresh(); });
   const q0 = new URLSearchParams(location.search).get('side'); if (q0 === 'bull' || q0 === 'bear') st.side = q0;
   st.quote = st.cfg.quotes.find((q) => q.enabled && q.native);
   for (const f of document.querySelectorAll('.sidecard .face')) f.append(coinFace(f.dataset.face));
   for (const id of ['name', 'symbol', 'desc', 'buy', 'risk']) $(id).addEventListener('input', refresh);
   $('image').addEventListener('change', (e) => { st.image = e.target.files[0] ?? null; if (st.imgUrl) URL.revokeObjectURL(st.imgUrl); st.imgUrl = st.image ? URL.createObjectURL(st.image) : null; refresh(); });
-  $('launch').addEventListener('click', launch);
-  if (wallet.account) await setAccount(wallet.account);
+  $('launch').addEventListener('click', () => (st.account ? launch() : connect()));
+  if (wallet.account) setAccount(wallet.account, true);
   if (!st.site.treasury) log('Launching is not open yet. You can still fill the form to preview.', 'warn');
   refresh();
 }
@@ -67,7 +69,18 @@ function refresh() {
   $('pv-fee').textContent = st.fee / 10000 + '%'; $('pv-share').textContent = cs ? (cs * 0.6).toFixed(2) + '% of volume' : 'n/a';
   $('pv-buy').textContent = $('buy').value.trim() ? $('buy').value.trim() + ' ' + q.symbol.replace('xyz:', '') : 'None';
   for (const id of ['pv-av', 'drop-av']) { const a = $(id); a.replaceChildren(); if (st.imgUrl) a.append(h('img', { src: st.imgUrl, alt: '' })); else a.textContent = id === 'pv-av' ? (sy || '?').slice(0, 2) : '+'; }
-  $('launch').disabled = !(row && st.account && st.site.treasury && st.image && st.side && nm && sy && $('risk').checked);
+  const need = [];
+  if (!st.side) need.push('pick a side');
+  if (!nm) need.push('a name');
+  if (!sy) need.push('a symbol');
+  if (!st.image) need.push('an image');
+  if (!row) need.push('a valid pair and fee');
+  if (!$('risk').checked) need.push('tick the risk note');
+  const b = $('launch');
+  if (!st.site.treasury) { b.disabled = true; b.textContent = 'Launching is not open yet'; $('need').textContent = ''; return; }
+  b.disabled = need.length > 0;
+  b.textContent = need.length ? 'Launch coin' : st.account ? 'Launch coin' : 'Connect wallet to launch';
+  $('need').textContent = need.length ? 'Still needed: ' + need.join(', ') + (st.account ? '.' : ', then connect your wallet.') : st.account ? 'Ready. You will confirm in your wallet.' : 'Everything is filled in. Connect your wallet to launch.';
 }
 
 async function ensureChain() {
@@ -75,16 +88,17 @@ async function ensureChain() {
   try { await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: hex }] }); }
   catch { await window.ethereum.request({ method: 'wallet_addEthereumChain', params: [{ chainId: hex, chainName: 'Elysium', nativeCurrency: { name: 'HYPE', symbol: 'HYPE', decimals: 18 }, rpcUrls: [st.site.rpc] }] }); }
 }
-async function setAccount(acct) {
+function setAccount(acct, fromHeader = false) {
   st.account = acct;
   st.wallet = createWalletClient({ account: acct, chain: st.chain, transport: custom(window.ethereum) });
-  wallet.account = acct; wallet.paint();
+  if (!fromHeader) { wallet.account = acct; wallet.paint(); }
 }
 async function connect() {
   try {
     if (!window.ethereum) throw new Error('No wallet found. Install an EVM wallet that can add a custom network.');
-    const [acct] = await window.ethereum.request({ method: 'eth_requestAccounts' });
-    await ensureChain(); await setAccount(acct);
+    const acct = await wallet.connect();
+    if (!acct) throw new Error('No account was shared by the wallet.');
+    await ensureChain(); setAccount(acct, true);
     log('Wallet connected on Elysium.', 'ok'); refresh();
   } catch (e) { fail(e); }
 }

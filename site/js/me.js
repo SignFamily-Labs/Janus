@@ -36,5 +36,4 @@ async function render() {
   );
 }
 $('#go')?.addEventListener('click', () => wallet.connect().catch(console.error));
-window.addEventListener('janus:wallet', () => render().catch(console.error));
-setTimeout(() => render().catch(console.error), 400);
+window.addEventListener('janus:wallet', () => { if (wallet.account) render().catch(console.error); else location.reload(); });

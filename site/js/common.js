@@ -69,23 +69,40 @@ export function sideBadge(side) {
 const MARK = `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 2a14 14 0 0 0 0 28z" fill="currentColor"/></svg>`;
 export const markSVG = () => { const t = document.createElement('template'); t.innerHTML = MARK; return t.content.firstChild; };
 
-// Wallet (silent by default; only prompts when the user clicks Connect).
+// Wallet. Janus never touches the wallet until the visitor clicks Connect; after that it remembers
+// the choice (localStorage) and reconnects silently until they click their address to disconnect.
+const KEY = 'janus:wallet';
 export const wallet = {
   account: null,
+  listening: false,
+  emit() { window.dispatchEvent(new Event('janus:wallet')); },
+  listen() {
+    if (this.listening || !window.ethereum?.on) return;
+    this.listening = true;
+    window.ethereum.on('accountsChanged', (a) => { this.account = a[0] ?? null; if (!this.account) localStorage.removeItem(KEY); this.paint(); this.emit(); });
+  },
   async init() {
-    if (!window.ethereum) return;
-    try { const a = await window.ethereum.request({ method: 'eth_accounts' }); this.account = a[0] ?? null; } catch {}
-    window.ethereum.on?.('accountsChanged', (a) => { this.account = a[0] ?? null; this.paint(); window.dispatchEvent(new Event('janus:wallet')); });
     this.paint();
+    if (!window.ethereum || localStorage.getItem(KEY) !== '1') return;
+    try { const a = await window.ethereum.request({ method: 'eth_accounts' }); this.account = a[0] ?? null; } catch {}
+    if (!this.account) localStorage.removeItem(KEY);
+    this.listen(); this.paint(); this.emit();
   },
   async connect() {
-    if (!window.ethereum) { alert('No wallet found. Install an EVM wallet such as MetaMask.'); return; }
+    if (!window.ethereum) throw new Error('No wallet found. Install an EVM wallet such as MetaMask.');
     const a = await window.ethereum.request({ method: 'eth_requestAccounts' });
     this.account = a[0] ?? null;
-    this.paint();
-    window.dispatchEvent(new Event('janus:wallet'));
+    if (this.account) localStorage.setItem(KEY, '1');
+    this.listen(); this.paint(); this.emit();
+    return this.account;
   },
-  paint() { const b = $('#connect'); if (b) b.textContent = this.account ? fmt.short(this.account) : 'Connect wallet'; },
+  disconnect() { localStorage.removeItem(KEY); this.account = null; this.paint(); this.emit(); },
+  toggle() { return this.account ? this.disconnect() : this.connect().catch((e) => { console.error(e); if (/No wallet/.test(e.message)) alert(e.message); }); },
+  paint() {
+    const b = $('#connect'); if (!b) return;
+    b.textContent = this.account ? fmt.short(this.account) : 'Connect wallet';
+    b.title = this.account ? 'Connected. Click to disconnect.' : '';
+  },
 };
 
 export function mountChrome(active) {
@@ -96,7 +113,7 @@ export function mountChrome(active) {
   const top = h('header', { class: 'top' }, h('div', { class: 'wrap' },
     h('a', { class: 'brand', href: 'index.html', 'aria-label': 'Janus home' }, markSVG(), 'JANUS'),
     h('nav', {}, nav.map(([href, label]) => h('a', { href, ...(href === active ? { 'aria-current': 'page' } : {}), text: label }))),
-    h('div', { class: 'right' }, h('button', { class: 'btn', id: 'connect', type: 'button', text: 'Connect wallet', onclick: () => wallet.connect().catch(console.error) })),
+    h('div', { class: 'right' }, h('button', { class: 'btn', id: 'connect', type: 'button', text: 'Connect wallet', onclick: () => wallet.toggle() })),
   ));
   document.body.prepend(top);
   document.body.append(h('footer', {}, h('div', { class: 'wrap' },
