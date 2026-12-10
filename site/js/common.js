@@ -149,7 +149,6 @@ export function mountChrome(active) {
     solid(); addEventListener('scroll', solid, { passive: true });
   }
   document.body.append(h('footer', {}, h('div', { class: 'wrap' },
-    h('p', {}, 'Janus is a launchpad front-end on Elysium, built on Montra. Not affiliated with Montra. Prices are set only by trading and a coin can fall to almost nothing. Bear is a game, not a short. Nothing here is financial advice or a promise of yield.'),
     h('nav', {}, nav.map(([href, label]) => h('a', { href, text: label })), h('a', { href: MONTRA, target: '_blank', rel: 'noopener noreferrer', text: 'Montra ↗' })),
   )));
   wallet.init();
