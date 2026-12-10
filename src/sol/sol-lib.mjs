@@ -81,3 +81,33 @@ export function walletLinks(url) {
     { name: 'Backpack', href: `https://backpack.app/ul/v1/browse/${u}?ref=${ref}`, color: '#e33e3f' },
   ];
 }
+
+// --- Trading helpers (coin page) ---
+
+// Spot price in quote per whole token, from the pool's Q64.64 square-root price.
+export function priceFromSqrt(sqrtPrice, baseDecimals, quoteDecimals) {
+  const r = Number(BigInt(String(sqrtPrice))) / 2 ** 64;
+  return r * r * 10 ** (baseDecimals - quoteDecimals);
+}
+
+// Who gets what from one trade's fee, from a Meteora quote (tradingFee = creator + partner, protocolFee = Meteora).
+// creatorPct is the config's creatorTradingFeePercentage; Janus's partner slot holds its 10% and the 30% burn share.
+export function tradeFees(quote, creatorPct) {
+  const trading = BigInt(String(quote?.tradingFee ?? 0)), meteora = BigInt(String(quote?.protocolFee ?? 0));
+  const creator = (trading * BigInt(creatorPct)) / 100n;
+  return { total: trading + meteora, meteora, creator, janus: trading - creator };
+}
+
+// SOL kept back when someone presses Max on a buy: network fees plus rent for a new token account.
+export const SOL_RESERVE = 10_000_000n; // 0.01 SOL
+
+// Plain-language reason for a failed Solana trade or launch.
+export function solRefusal(err) {
+  const m = String(err?.message ?? err ?? '') + ' ' + String(err?.logs?.join?.(' ') ?? '');
+  if (err?.code === 4001 || /reject|denied|cancel/i.test(m)) return 'You cancelled in your wallet. Nothing was sent.';
+  if (/insufficient lamports|insufficient funds|no record of a prior credit|0x1\b/i.test(m)) return 'Not enough SOL to cover this and the network fee.';
+  if (/slippage|ExceededSlippage|0x1772\b/i.test(m)) return 'The price moved past your slippage limit. Nothing was traded. Try again or raise slippage.';
+  if (/blockhash|expired|block height exceeded/i.test(m)) return 'The trade took too long and expired. Nothing was traded. Try again.';
+  if (/PoolIsCompleted|0x177d\b|migrat/i.test(m)) return 'This coin has graduated. Its bonding curve is closed.';
+  return 'The trade did not go through. Nothing was traded. Try again.';
+}

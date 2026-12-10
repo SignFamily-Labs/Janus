@@ -31,4 +31,15 @@ await build({
   outfile: 'site/sol.bundle.js',
   legalComments: 'none',
 });
-console.log('built site/launch.bundle.js, site/trade.bundle.js and site/sol.bundle.js');
+await build({
+  entryPoints: ['src/sol/coin-app.mjs'],
+  bundle: true,
+  format: 'esm',
+  minify: true,
+  target: 'es2022',
+  platform: 'browser',
+  define: { global: 'globalThis', 'process.env.NODE_ENV': '"production"' },
+  outfile: 'site/sol-coin.bundle.js',
+  legalComments: 'none',
+});
+console.log('built site/launch.bundle.js, site/trade.bundle.js, site/sol.bundle.js and site/sol-coin.bundle.js');
