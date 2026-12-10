@@ -47,7 +47,7 @@ function chart(box, candles, d, color) {
   svg.addEventListener('pointerleave', () => { cross.setAttribute('opacity', 0); dot.setAttribute('opacity', 0); tip.style.opacity = 0; });
 }
 
-function feeCard(d) {
+function feeCard(d, claimBox) {
   const card = h('div', { class: 'card' }, h('h3', { text: 'Where the fees go' }));
   const label = (a) => (a.toLowerCase() === addr ? ['Holders', '#aeb0ee'] : site.treasury && a.toLowerCase() === site.treasury.toLowerCase() ? ['Janus', '#0f137a'] : a.toLowerCase() === d.creator?.toLowerCase() ? ['Creator', '#4f54e6'] : [fmt.short(a), '#cfc6a4']);
   const s = d.splitter;
@@ -57,6 +57,7 @@ function feeCard(d) {
       h('div', { class: 'legend' }, parts.map((p) => h('div', {}, h('span', { class: 'sw', style: `background:${p.color}` }), p.name, h('b', { text: (p.share / 100).toFixed(0) + '%' })))));
     card.append(h('p', { class: 'note', style: 'margin-top:14px', text: 'Share of the creator side of each fee, fixed at launch. A 0.4% protocol fee also comes off every trade.' }));
   } else card.append(h('p', { class: 'note', text: 'Creator fees go to ' + ({ holders: 'the token holders', creator: 'the creator', wallet: 'one wallet' }[d.recipientKind] ?? 'a wallet') + '. This coin was not launched with the Janus split.' }));
+  card.append(h('h4', { class: 'claims-h', text: 'Your fees' }), claimBox);
   return card;
 }
 
@@ -94,9 +95,13 @@ async function main() {
 
   // Buy and sell panel: loads the trade bundle (viem) on demand.
   const tradeCard = h('div', { class: 'card trade', id: 'trade' }, h('p', { class: 'note', text: 'Loading the market…' }));
-  Promise.all([import('../trade.bundle.js?v=1'), get('/api/config')])
-    .then(([m, cfg]) => m.mountTrade(tradeCard, { coin: d, wallet, h, quoteLabel: quoteName(d.quote.symbol), site, cfg, onTraded: () => setTimeout(load, 2500) }))
+  const claimBox = h('div', { class: 'claims' });
+  const chainKit = Promise.all([import('../trade.bundle.js?v=2'), get('/api/config')]);
+  chainKit.then(([m, cfg]) => m.mountTrade(tradeCard, { coin: d, wallet, h, quoteLabel: quoteName(d.quote.symbol), site, cfg, onTraded: () => setTimeout(load, 2500) }))
     .catch((e) => { console.error(e); tradeCard.replaceChildren(h('h3', { text: 'Trading' }), h('p', { class: 'note', text: 'Trading is unavailable for this coin right now.' })); });
+  // Claims: creator / Janus slot, holder rewards, and releasing the holders' share.
+  chainKit.then(([m, cfg]) => m.mountClaims(claimBox, { coin: d, wallet, h, site, cfg, quoteLabel: quoteName(d.quote.symbol) }))
+    .catch((e) => { console.error(e); claimBox.replaceChildren(h('p', { class: 'note', text: 'Fee balances are unavailable right now.' })); });
 
   const firsts = side ? founders(await janusCoins().catch(() => [])) : {};
   const isFounder = side && firsts[side]?.address === addr;
@@ -117,7 +122,7 @@ async function main() {
           h('div', {}, h('b', { text: fmt.int(d.holders) }), h('span', { text: 'Holders' })), h('div', {}, h('b', { text: fmt.int(d.swaps) }), h('span', { text: 'Trades' })),
           h('div', {}, h('b', { text: ((d.totalFeePips ?? 0) / 10000).toFixed(1) + '%' }), h('span', { text: 'Trading fee' })), h('div', {}, h('b', { text: d.liquiditySealed ? 'Sealed' : 'Locked' }), h('span', { text: 'Liquidity' }))),
           h('div', { style: 'margin-top:20px' }, h('div', { class: 'note', style: 'display:flex;justify-content:space-between' }, h('span', { text: 'Progress to graduation line' }), h('span', { class: 'mono', text: Math.min(100, grad / 100).toFixed(0) + '%' })), h('div', { class: 'progress' }, h('i', { style: `width:${Math.min(100, grad / 100)}%` })))),
-        feeCard(d),
+        feeCard(d, claimBox),
         h('div', { class: 'card' }, h('h3', { text: 'Top holders' }), holders.holders.length ? h('table', {}, h('tbody', {}, holderRows)) : h('p', { class: 'note', text: 'No holders yet.' }), h('p', { class: 'note', style: 'margin-top:10px', text: `Top 10 hold ${(holders.top10Pct ?? 0).toFixed(1)}%. ${(holders.inPoolPct ?? 0).toFixed(1)}% is still in the pool.` })),
         h('div', { class: 'card' }, h('h3', { text: 'Details' }), addrRow('Token', addr), addrRow('Creator', d.creator), d.description ? h('p', { class: 'note', style: 'white-space:pre-line', text: d.description }) : null,
           h('p', { class: 'note', text: 'Prices are set only by trading. Names, images and links are written by the creator and are not endorsed by Janus.' })))));

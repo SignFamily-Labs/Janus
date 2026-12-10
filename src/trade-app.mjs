@@ -3,6 +3,7 @@
 import { createPublicClient, createWalletClient, custom, http, defineChain, erc20Abi } from 'viem';
 import routerAbi from '../abi/LaunchRouter.json' with { type: 'json' };
 import { ZERO, poolKey, direction, minOut, parseAmount, formatAmount, refusal } from './trade-lib.mjs';
+export { mountClaims } from './claim-app.mjs';
 
 const GAS_RESERVE = 5n * 10n ** 15n; // keep 0.005 HYPE for gas when someone presses Max on a HYPE buy
 const SLIPS = [50, 100, 300];
