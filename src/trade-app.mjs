@@ -40,7 +40,7 @@ export async function mountTrade(box, { coin, wallet, h, quoteLabel, site, cfg, 
     h('label', { class: 'tfield' }, h('span', { class: 'tlab' }, h('span', { text: 'You pay' }), balLine), h('span', { class: 'trow' }, amount, unit), quick),
     h('div', { class: 'tarrow', 'aria-hidden': 'true', text: '↓' }),
     h('div', { class: 'tfield out' }, h('span', { class: 'tlab' }, h('span', { text: 'You get, about' }), minLine), h('span', { class: 'trow' }, outVal, outUnit)),
-    h('div', { class: 'tmeta' }, h('span', { text: 'Slippage' }), slipBox),
+    h('div', { class: 'tmeta' }, h('span', { class: 'tlab', text: 'Slippage' }), slipBox),
     go, status,
     h('p', { class: 'note tnote', text: `Trades the coin's own pool on Elysium. The ${(coin.pool.totalFeePips ?? coin.totalFeePips ?? 0) / 10000}% pool fee is included in the quote.` }));
 

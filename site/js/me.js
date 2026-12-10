@@ -27,12 +27,12 @@ async function render() {
       h('div', { class: 'metric' }, h('b', { text: String(held.holdings.length) }), h('span', { text: 'Coins you hold' })),
       h('div', { class: 'metric' }, h('b', { text: fmt.usd(total) }), h('span', { text: 'Holdings value' })),
       h('div', { class: 'metric' }, h('b', { text: fmt.usd(mine.reduce((n, c) => n + (c.volume24hUsd ?? 0), 0)) }), h('span', { text: '24h volume of your coins' }))),
-    h('h2', { style: 'font-size:34px;margin-bottom:20px', text: 'Launched on Janus' }),
+    h('h2', { style: 'font-size:var(--fs-40);margin-bottom:20px', text: 'Launched on Janus' }),
     mine.length ? table([['Coin'], ['Side'], ['Market cap', 1], ['24h volume', 1], ['Holders', 1]], mine.map((c) => h('tr', {}, coinCell(c), h('td', {}, sideBadge(c.side)), h('td', { class: 'n', text: fmt.usd(c.marketCapUsd) }), h('td', { class: 'n', text: fmt.usd(c.volume24hUsd) }), h('td', { class: 'n', text: fmt.int(c.holders) }))))
       : h('div', { class: 'empty' }, h('h3', { text: 'Nothing launched yet' }), h('p', { text: 'Pick a side and launch your first coin.' }), h('a', { class: 'btn primary', href: '/launch', text: 'Launch a coin' })),
-    h('h2', { style: 'font-size:34px;margin:64px 0 20px', text: 'Fees to claim' }),
+    h('h2', { style: 'font-size:var(--fs-40);margin:64px 0 20px', text: 'Fees to claim' }),
     claimList,
-    h('h2', { style: 'font-size:34px;margin:64px 0 20px', text: 'Holdings' }),
+    h('h2', { style: 'font-size:var(--fs-40);margin:64px 0 20px', text: 'Holdings' }),
     held.holdings.length ? table([['Coin'], ['Side'], ['Balance', 1], ['Value', 1], ['24h', 1]], held.holdings.map((x) => h('tr', {}, coinCell(x), h('td', {}, sideBadge(sideOf[x.address] ?? null)), h('td', { class: 'n', text: fmt.token(x.balance, 18, 2) }), h('td', { class: 'n', text: fmt.usd(x.valueUsd) }), h('td', { class: 'n ' + changeClass(x.change24hPct), text: fmt.pct(x.change24hPct) }))))
       : h('div', { class: 'empty' }, h('p', { style: 'margin:0', text: 'This wallet holds no Elysium launches.' })),
     h('p', { class: 'note', style: 'margin-top:14px', text: 'Read live from Elysium for this address. Janus only asks your wallet to sign when you press Claim.' }),
@@ -40,7 +40,7 @@ async function render() {
 }
 // Creator shares, Janus's slot and holder rewards, across the coins this wallet launched or holds.
 async function fees(a, coins, mine, holdings, box) {
-  const [m, cfg, site] = await Promise.all([import('../trade.bundle.js?v=4'), get('/api/config'), fetch('site.json').then((r) => r.json())]);
+  const [m, cfg, site] = await Promise.all([import('../trade.bundle.js?v=5'), get('/api/config'), fetch('site.json').then((r) => r.json())]);
   const isTreasury = site.treasury && a.toLowerCase() === site.treasury.toLowerCase();
   const pick = new Map((isTreasury ? coins : mine).map((c) => [c.address, c]));
   for (const x of holdings.slice(0, 40)) if (!pick.has(x.address)) pick.set(x.address, null);
