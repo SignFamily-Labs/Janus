@@ -177,7 +177,7 @@ export function mountChrome(active) {
   if (!document.querySelector('link[rel=icon]')) document.head.append(h('link', { rel: 'icon', href: 'favicon.svg', type: 'image/svg+xml' }));
   const ph = document.querySelector('.pagehead');
   if (ph) import('./engrave.js').then(({ scene }) => scene(ph, 'right', { face: ph.dataset.face }));
-  const nav = [['/explore', 'Explore'], ['/launch', 'Launch'], ['/me', 'My coins'], ['/rules', 'Rules']];
+  const nav = [['/explore', 'Explore'], ['/launch', 'Launch'], ['/me', 'My coins'], ['/janus', '$JANUS']];
   const top = h('header', { class: 'top' }, h('div', { class: 'wrap' },
     h('a', { class: 'brand', href: '/', 'aria-label': 'Janus home' }, markSVG(), 'JANUS'),
     h('nav', { class: 'navring' }, h('i', { class: 'nav-ind', 'aria-hidden': 'true' }), nav.map(([href, label], i) => h('a', { href, ...(href === active ? { 'aria-current': 'page' } : {}) }, h('small', { text: '0' + (i + 1) }), h('span', { text: label })))),
@@ -196,8 +196,15 @@ export function mountChrome(active) {
     const solid = () => top.classList.toggle('solid', scrollY > 24);
     solid(); addEventListener('scroll', solid, { passive: true });
   }
+  const year = new Date().getFullYear();
   document.body.append(h('footer', {}, h('div', { class: 'wrap' },
-    h('nav', {}, nav.map(([href, label]) => h('a', { href, text: label }))),
+    h('div', { class: 'foot-top' },
+      h('a', { class: 'brand', href: '/', 'aria-label': 'Janus home' }, markSVG(), 'JANUS'),
+      h('nav', { 'aria-label': 'Footer' }, [...nav, ['/rules', 'Rules']].map(([href, label]) => h('a', { href, text: label })),
+        h('a', { href: 'https://x.com/JanusMarketsHQ', target: '_blank', rel: 'noopener', text: 'X ↗' }))),
+    h('div', { class: 'foot-base' },
+      h('span', { text: 'Janus · pick a side on Solana · liquidity locked at graduation' }),
+      h('span', { text: `© ${year} Janus Markets` })),
   )));
   // The wallet button is wired by the page: Solana pages swap it for a Solana wallet (src/sol/header.mjs).
 }

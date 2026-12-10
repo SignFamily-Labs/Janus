@@ -14,6 +14,7 @@ await build({
     coin: 'src/sol/coin-app.mjs',
     me: 'src/sol/me-app.mjs',
     rules: 'src/sol/rules-app.mjs',
+    janus: 'src/sol/janus-app.mjs',
   },
   bundle: true,
   splitting: true,
@@ -26,4 +27,4 @@ await build({
   chunkNames: 'chunk-[hash]',
   legalComments: 'none',
 });
-console.log('built site/app/ (home, explore, launch, coin, me, rules)');
+console.log('built site/app/ (home, explore, launch, coin, me, janus, rules)');
