@@ -120,6 +120,16 @@ export function mountChrome(active) {
     h('div', { class: 'right' }, h('button', { class: 'btn', id: 'connect', type: 'button', text: 'Connect wallet', onclick: () => wallet.toggle() })),
   ));
   document.body.prepend(top);
+  // Pages that open on a blue section get a see-through header that floats over the engraving,
+  // then turns into a frosted bar once the page scrolls.
+  const first = document.querySelector('main')?.firstElementChild;
+  if (first && first.matches('.hero, .pagehead')) {
+    document.body.classList.add('overlay');
+    const size = () => document.documentElement.style.setProperty('--toph', top.offsetHeight + 'px');
+    size(); new ResizeObserver(size).observe(top);
+    const solid = () => top.classList.toggle('solid', scrollY > 24);
+    solid(); addEventListener('scroll', solid, { passive: true });
+  }
   document.body.append(h('footer', {}, h('div', { class: 'wrap' },
     h('p', {}, 'Janus is a launchpad front-end on Elysium, built on Montra. Not affiliated with Montra. Prices are set only by trading and a coin can fall to almost nothing. Bear is a game, not a short. Nothing here is financial advice or a promise of yield.'),
     h('nav', {}, nav.map(([href, label]) => h('a', { href, text: label })), h('a', { href: MONTRA, target: '_blank', rel: 'noopener noreferrer', text: 'Montra ↗' })),

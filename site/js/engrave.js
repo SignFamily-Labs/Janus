@@ -5,14 +5,15 @@ import { relief, light, engrave } from './engrave-core.js';
 const BLUE = '#1d22c4', CREAM = '#f3eedb', ORANGE = '#e4521f';
 
 // Where the heads go, in work pixels. h = head height. calm = an ellipse where lines go quiet (behind text).
-function place(layout, w, h, face) {
+function place(layout, w, h, face, top = 0) {
   const narrow = w < 700;
   if (layout === 'pair') {
-    if (narrow) { const hh = w * 0.34; return { heads: [{ kind: 'bull', x: w * 0.2, y: hh * 0.62, h: hh }, { kind: 'bear', x: w * 0.8, y: hh * 0.62, h: hh }], calm: { x: w / 2, y: h * 0.56, rx: w * 0.62, ry: h * 0.34, a: 0.88 } }; }
+    if (narrow) { const hh = w * 0.34; return { heads: [{ kind: 'bull', x: w * 0.2, y: top + hh * 0.62, h: hh }, { kind: 'bear', x: w * 0.8, y: top + hh * 0.62, h: hh }], calm: { x: w / 2, y: h * 0.56, rx: w * 0.62, ry: h * 0.34, a: 0.88 } }; }
     const hh = Math.min(h * 0.44, w * 0.21);
-    return { heads: [{ kind: 'bull', x: w * 0.15, y: h * 0.34, h: hh }, { kind: 'bear', x: w * 0.85, y: h * 0.34, h: hh }], calm: { x: w / 2, y: h * 0.6, rx: w * 0.3, ry: h * 0.32, a: 0.75 } };
+    const y = Math.max(h * 0.34, top + hh * 0.6);
+    return { heads: [{ kind: 'bull', x: w * 0.15, y, h: hh }, { kind: 'bear', x: w * 0.85, y, h: hh }], calm: { x: w / 2, y: h * 0.6, rx: w * 0.3, ry: h * 0.32, a: 0.75 } };
   }
-  if (layout === 'right') { const hh = Math.min(h * 0.82, narrow ? w * 0.5 : w * 0.3); return { heads: [{ kind: face === 'bear' ? 'bear' : 'bull', x: w - hh * (narrow ? 0.45 : 0.75), y: h * 0.5, h: hh }] }; }
+  if (layout === 'right') { const room = h - top, hh = Math.min(room * 0.85, narrow ? w * 0.5 : w * 0.3); return { heads: [{ kind: face === 'bear' ? 'bear' : 'bull', x: w - hh * (narrow ? 0.45 : 0.75), y: top + room * 0.5, h: hh }] }; }
   if (layout === 'center') { const hh = Math.min(h * 0.62, w * 0.2); return { heads: [{ kind: 'bull', x: w * (narrow ? 0.1 : 0.17), y: h * 0.5, h: hh }, { kind: 'bear', x: w * (narrow ? 0.9 : 0.83), y: h * 0.5, h: hh }], calm: { x: w / 2, y: h / 2, rx: w * 0.3, ry: h * 0.4, a: 0.75 } }; }
   // strip
   const hh = Math.min(h * 0.85, w * 0.16);
@@ -25,7 +26,10 @@ function paint(canvas, layout, face) {
   const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
   // sculpt at a modest work size, then upsample (keeps it quick on phones)
   const f = Math.min(1, 1200 / r.width), w0 = Math.max(2, Math.round(r.width * f)), h0 = Math.max(2, Math.round(r.height * f));
-  const { heads, calm } = place(layout, w0, h0, face);
+  // a floating header covers the top of the first section: keep the heads below it
+  const host = canvas.parentElement, covered = document.body.classList.contains('overlay') && host === host.parentElement.firstElementChild;
+  const top = covered ? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--toph')) || 0) * f : 0;
+  const { heads, calm } = place(layout, w0, h0, face, top);
   const H1 = new Float32Array(w0 * h0), M1 = new Float32Array(w0 * h0), S1 = new Float32Array(w0 * h0), BM = new Uint8Array(w0 * h0);
   let hs = 1;
   for (const hd of heads) {
@@ -59,15 +63,21 @@ export function scene(host, layout = 'pair', { face } = {}) {
   if (!host) return;
   const c = document.createElement('canvas'); c.className = 'ht'; c.setAttribute('aria-hidden', 'true');
   host.prepend(c);
-  let last = '', timer = 0;
+  let last = '', want = '', timer = 0;
+  // plain timers, not animation frames: frames (and resize events) pause in hidden or embedded views
+  const soon = (fn) => setTimeout(fn, 40);
   const run = () => {
     const r = c.getBoundingClientRect(), key = Math.round(r.width) + 'x' + Math.round(r.height);
-    if (r.width < 2 || r.height < 2) { requestAnimationFrame(run); return; } // not laid out yet: try next frame
-    if (key === last) return; last = key;
-    const go = () => paint(c, layout, face);
-    // draw after first paint so text appears instantly
-    'requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 400 }) : setTimeout(go, 30);
+    if (r.width < 2 || r.height < 2) { soon(run); return; } // not laid out yet: try again shortly
+    if (key === last || key === want) return; want = key;
+    // draw just after first paint so text appears instantly; 'last' only counts a finished draw
+    setTimeout(() => {
+      if (want !== key) return;
+      try { paint(c, layout, face); last = key; } catch (e) { console.error('engrave', e); }
+      want = '';
+    }, 30);
   };
-  let first = true;
-  new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(run, first ? 0 : 160); first = false; }).observe(host);
+  soon(run); // first draw never waits on the resize debounce
+  addEventListener('load', () => { last = ''; run(); }, { once: true }); // fonts/layout may settle after load
+  new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(run, last ? 160 : 0); }).observe(host);
 }
