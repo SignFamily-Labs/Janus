@@ -1,4 +1,4 @@
-import { mountChrome, reveal, countUp, fmt, h, $, $$, avatar, changeClass, get } from './common.js';
+import { mountChrome, reveal, countUp, fmt, h, $, $$, avatar, changeClass, get, markSVG } from './common.js';
 import { janusCoins, totals, balance, stockLane, quoteName, founders } from './data.js';
 import { ticker } from './ticker.js';
 import { scene } from './engrave.js';
