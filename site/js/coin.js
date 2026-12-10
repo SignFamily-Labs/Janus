@@ -1,3 +1,4 @@
+import { SOCIAL_ICONS } from './social-icons.js';
 import { mountChrome, get, fmt, h, $, avatar, sideBadge, changeClass, MONTRA } from './common.js';
 import { parseSide, quoteName, janusCoins, founders } from './data.js';
 
@@ -60,14 +61,16 @@ function feeCard(d) {
 }
 
 // Links the creator set (Montra keeps them in the coin's metadata). Only plain web links are shown.
-const LINKS = [['twitter', 'X', '𝕏'], ['telegram', 'Telegram', '✈'], ['website', 'Website', '◎'], ['discord', 'Discord', '◈']];
+const LINKS = [['twitter', 'X'], ['telegram', 'Telegram'], ['website', 'Website'], ['discord', 'Discord']];
 function links(meta = {}) {
   const out = [];
-  for (const [k, label, icon] of LINKS) {
-    try { const u = new URL(String(meta[k] ?? '')); if (u.protocol === 'https:' || u.protocol === 'http:') out.push(h('a', { class: 'soclink', href: u.href, target: '_blank', rel: 'noopener noreferrer nofollow ugc', title: label + ' · ' + u.hostname }, h('span', { class: 'soc-i', 'aria-hidden': 'true', text: icon }), label)); } catch {}
+  for (const [k, label] of LINKS) {
+    try { const u = new URL(String(meta[k] ?? '')); if (u.protocol === 'https:' || u.protocol === 'http:') out.push(h('a', { class: 'soclink', href: u.href, target: '_blank', rel: 'noopener noreferrer nofollow ugc', title: label + ' · ' + u.hostname }, icon(k), label)); } catch {}
   }
   return out.length ? h('div', { class: 'soclinks' }, out) : null;
 }
+
+function icon(k) { const s = document.createElement('span'); s.className = 'soc-i ' + k; s.innerHTML = SOCIAL_ICONS[k]; return s; }
 
 async function main() {
   if (!/^0x[0-9a-f]{40}$/.test(addr)) { app.replaceChildren(h('div', { class: 'empty', style: 'margin:80px 0' }, h('h3', { text: 'Coin not found' }), h('a', { class: 'btn', href: 'explore.html', text: 'Back to Explore' }))); return; }

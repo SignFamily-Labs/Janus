@@ -546,3 +546,13 @@ body.overlay .top nav.navring{background:rgba(15,19,122,.5);box-shadow:inset 0 0
 .soclink:hover .soc-i{background:var(--cream);color:var(--blue)}
 @media(max-width:900px){.top nav.navring{justify-content:stretch}.top .navring a{flex:1;justify-content:center;white-space:nowrap}}
 @media(max-width:560px){.top .navring a{padding:8px 6px;gap:0}.top .navring a small{display:none}.top .navring a span{font-size:13.5px}.top .navring a[aria-current=page] span{font-size:16.5px}}
+
+/* link fields: visible names, real brand marks */
+.socf{display:grid!important;gap:7px!important;font:12px var(--mono);color:var(--ink2)}
+.soc-name{font:500 12px var(--mono);color:var(--ink2)}
+.soc-i svg{width:15px;height:15px;display:block}
+.soc-i.telegram svg{width:30px;height:30px}
+.soclink .soc-i svg{width:13px;height:13px}
+.soclink .soc-i.telegram svg{width:26px;height:26px}
+.soc-i.telegram{background:none;color:var(--blue)}
+.soclink:hover .soc-i.telegram{background:none;color:var(--cream)}

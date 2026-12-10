@@ -4,6 +4,7 @@ import { buildSplit, pickRow, tiersFor, buildParams, valueFor, builderSuffix, ZE
 import { mountChrome, wallet, h, sideBadge, fmt } from '../site/js/common.js';
 import { coinFace } from '../site/js/coin-mark.js';
 import { quoteName, quoteGroup, GROUPS } from '../site/js/data.js';
+import { SOCIAL_ICONS } from '../site/js/social-icons.js';
 
 mountChrome('launch.html');
 const $ = (id) => document.getElementById(id);
@@ -33,6 +34,7 @@ async function boot() {
   const q0 = new URLSearchParams(location.search).get('side'); if (q0 === 'bull' || q0 === 'bear') st.side = q0;
   st.quote = st.cfg.quotes.find((q) => q.enabled && q.native);
   for (const f of document.querySelectorAll('.sidecard .face')) f.append(coinFace(f.dataset.face));
+  for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = SOCIAL_ICONS[el.dataset.icon] ?? '';
   for (const id of ['name', 'symbol', 'desc', 'buy', 'risk', ...SOCIALS.map((k) => 'soc-' + k)]) $(id).addEventListener('input', refresh);
   $('image').addEventListener('change', (e) => { st.image = e.target.files[0] ?? null; if (st.imgUrl) URL.revokeObjectURL(st.imgUrl); st.imgUrl = st.image ? URL.createObjectURL(st.image) : null; refresh(); });
   $('launch').addEventListener('click', () => (st.account ? launch() : connect()));
