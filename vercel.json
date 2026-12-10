@@ -3,7 +3,16 @@
   "outputDirectory": "site",
   "installCommand": "npm install",
   "cleanUrls": true,
-  "rewrites": [
-    { "source": "/montra-api/:path*", "destination": "https://api.montramarkets.xyz/:path*" }
+  "redirects": [
+    {
+      "source": "/sol-launch",
+      "destination": "/launch",
+      "permanent": false
+    },
+    {
+      "source": "/sol-coin",
+      "destination": "/coin",
+      "permanent": false
+    }
   ]
 }

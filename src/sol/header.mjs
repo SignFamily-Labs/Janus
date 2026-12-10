@@ -19,7 +19,18 @@ export async function solConnect(show) {
   }
 }
 
-export function solHeader(show) {
+// A small notice under the header, for pages with no status line of their own.
+let box = null;
+export function notice(msg, kind = '') {
+  box ??= document.body.appendChild(h('div', { class: 'solnotice', role: 'status' }));
+  const close = h('button', { type: 'button', class: 'x', 'aria-label': 'Close', text: '×', onclick: () => { box.hidden = true; } });
+  box.className = 'solnotice ' + kind; box.hidden = false;
+  box.replaceChildren(h('p', {}, ...[].concat(msg)), close);
+  clearTimeout(box.t);
+  if (kind === 'ok') box.t = setTimeout(() => { box.hidden = true; }, 5000);
+}
+
+export function solHeader(show = notice) {
   const old = document.getElementById('connect');
   if (!old) return;
   const b = h('button', { class: 'btn', id: 'solconnect', type: 'button' });

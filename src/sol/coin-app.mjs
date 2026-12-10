@@ -1,14 +1,14 @@
 // Janus on Solana: a coin's page with buy and sell on its Meteora bonding curve. Bundled to site/sol-coin.bundle.js.
-import './buffer-shim.mjs';
+import { page } from './page.mjs';
 import BN from 'bn.js';
 import { Connection, PublicKey } from '@solana/web3.js';
 import { DynamicBondingCurveClient, SwapMode, getCurrentPoint } from '@meteora-ag/dynamic-bonding-curve-sdk';
-import { mountChrome, h } from '../../site/js/common.js';
+import { h } from '../../site/js/common.js';
 import { parseAmount, formatAmount, minOut } from '../trade-lib.mjs';
 import { SIDE_LABEL, isPubkey, priceFromSqrt, tradeFees, solRefusal, SOL_RESERVE } from './sol-lib.mjs';
 import { coinInfos } from './chain.mjs';
 import { solWallet } from './wallet.mjs';
-import { solHeader, solConnect } from './header.mjs';
+import { solConnect } from './header.mjs';
 
 const app = document.getElementById('app');
 const SLIPS = [100, 300, 500];
@@ -18,12 +18,13 @@ const st = { side: 'buy', slip: 300, quote: null, quoting: 0, busy: false, bal: 
 main().catch((e) => { console.error(e); fail('Could not load this coin', 'Reload to try again.'); });
 
 function fail(title, text) {
-  app.replaceChildren(h('div', { class: 'empty', style: 'margin:80px 0' }, h('h3', { text: title }), text ? h('p', { text }) : null, h('a', { class: 'btn', href: '/sol-launch', text: 'Back to Solana launches' })));
+  app.replaceChildren(h('div', { class: 'empty', style: 'margin:80px 0' }, h('h3', { text: title }), text ? h('p', { text }) : null, h('a', { class: 'btn', href: '/explore', text: 'See every coin' })));
 }
 
 async function main() {
-  mountChrome('/launch');
+  page('/explore', setStatus);
   const poolId = new URLSearchParams(location.search).get('pool') ?? '';
+  if (/^0x[0-9a-f]{40}$/i.test(new URLSearchParams(location.search).get('a') ?? '')) { fail('This is an older Janus coin', 'Janus runs on Solana now. This link points to a coin from before the move, and it can’t be traded here.'); return; }
   if (!isPubkey(poolId)) { fail('Coin not found', 'This link has no valid pool address.'); return; }
   st.cfg = await fetch('/sol.json').then((r) => r.json());
   st.conn = new Connection(st.cfg.rpc, 'confirmed');
@@ -40,7 +41,6 @@ async function main() {
   st.supply = BigInt((await st.conn.getTokenSupply(st.mint)).value.amount);
   document.title = `${st.coin.name} ($${st.coin.symbol}) · Janus`;
   render();
-  solHeader(setStatus);
   window.addEventListener('janus:solwallet', () => balances().then(paint));
   await solWallet.restore();
   await balances(); paint();
@@ -67,7 +67,7 @@ function render() {
   const addr = (label, a, kind) => h('div', { style: 'margin-bottom:14px' }, h('div', { class: 'note', text: label }),
     h('a', { class: 'addr', href: ex(kind, a), target: '_blank', rel: 'noopener noreferrer', text: a + ' ↗' }));
   app.replaceChildren(
-    side ? h('div', { class: 'sideband ' + side }, h('span', { text: side === 'bull' ? '▲ This coin fights for the Bulls' : '▼ This coin fights for the Bears' }), h('a', { href: '/sol-launch?side=' + side, text: 'Launch for this side →' })) : document.createTextNode(''),
+    side ? h('div', { class: 'sideband ' + side }, h('span', { text: side === 'bull' ? '▲ This coin fights for the Bulls' : '▼ This coin fights for the Bears' }), h('a', { href: '/launch?side=' + side, text: 'Launch for this side →' })) : document.createTextNode(''),
     h('div', { class: 'coinhead', 'data-side': side ?? 'none' }, av,
       h('div', {}, h('h1', { text: c.name }), h('div', { class: 'meta' }, h('span', { class: 'mono', text: '$' + c.symbol }),
         h('span', { class: 'badge ' + (side ?? 'none'), text: side ? (side === 'bull' ? '▲ ' : '▼ ') + SIDE_LABEL[side] : 'No side' }),

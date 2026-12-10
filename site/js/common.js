@@ -181,7 +181,7 @@ export function mountChrome(active) {
   const top = h('header', { class: 'top' }, h('div', { class: 'wrap' },
     h('a', { class: 'brand', href: '/', 'aria-label': 'Janus home' }, markSVG(), 'JANUS'),
     h('nav', { class: 'navring' }, h('i', { class: 'nav-ind', 'aria-hidden': 'true' }), nav.map(([href, label], i) => h('a', { href, ...(href === active ? { 'aria-current': 'page' } : {}) }, h('small', { text: '0' + (i + 1) }), h('span', { text: label })))),
-    h('div', { class: 'right' }, h('button', { class: 'btn', id: 'connect', type: 'button', text: 'Connect wallet', onclick: () => wallet.toggle() })),
+    h('div', { class: 'right' }, h('button', { class: 'btn', id: 'connect', type: 'button', text: 'Connect wallet' })),
   ));
   document.body.prepend(top);
   document.body.prepend(h('a', { class: 'skip', href: '#main', text: 'Skip to content' }));
@@ -199,7 +199,7 @@ export function mountChrome(active) {
   document.body.append(h('footer', {}, h('div', { class: 'wrap' },
     h('nav', {}, nav.map(([href, label]) => h('a', { href, text: label }))),
   )));
-  wallet.init();
+  // The wallet button is wired by the page: Solana pages swap it for a Solana wallet (src/sol/header.mjs).
 }
 
 export function reveal() {

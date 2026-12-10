@@ -1,13 +1,13 @@
 // Janus on Solana: launch page (devnet preview). Bundled to site/sol.bundle.js.
-import './buffer-shim.mjs';
+import { page } from './page.mjs';
 import { Connection, Keypair, PublicKey } from '@solana/web3.js';
 import { NATIVE_MINT } from '@solana/spl-token';
 import { DynamicBondingCurveClient, deriveDbcPoolAddress } from '@meteora-ag/dynamic-bonding-curve-sdk';
-import { mountChrome, h } from '../../site/js/common.js';
+import { h } from '../../site/js/common.js';
 import { buildMetadata, quoteFor, SIDE_LABEL, solRefusal } from './sol-lib.mjs';
-import { coinInfos } from './chain.mjs';
+import { janusCoins, coinHref, sideBadge, fmtPct } from './board.mjs';
 import { solWallet } from './wallet.mjs';
-import { solHeader, solConnect } from './header.mjs';
+import { solConnect } from './header.mjs';
 
 const $ = (id) => document.getElementById(id);
 const st = { cfg: null, side: new URLSearchParams(location.search).get('side'), image: null, pair: 'SOL', busy: false, need: [] };
@@ -17,7 +17,7 @@ const log = (msg, kind = '') => { const s = $('status'); s.className = 'status '
 init().catch((e) => { console.error(e); log('Could not load the Solana preview. Reload to try again.', 'bad'); });
 
 async function init() {
-  mountChrome('/launch');
+  page('/launch', log);
   st.cfg = await fetch('/sol.json').then((r) => r.json());
   st.conn = new Connection(st.cfg.rpc, 'confirmed');
   st.client = new DynamicBondingCurveClient(st.conn, 'confirmed');
@@ -30,7 +30,6 @@ async function init() {
   $('pairs').replaceChildren(...pairs.map((q) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(q.key === st.pair), text: q.name, onclick: () => { st.pair = q.key; refresh(); } })));
   $('pairnote').textContent = st.cfg.net === 'devnet' ? 'Devnet has SOL only. USDC and stocks (TSLAx, NVDAx, SPYx) come with mainnet.' : '';
   window.addEventListener('janus:solwallet', refresh);
-  solHeader(log);
   await solWallet.restore();
   refresh();
   loadList();
@@ -92,8 +91,8 @@ async function onLaunch() {
     const ex = (kind, id) => `${st.cfg.explorer}/${kind}/${id}${st.cfg.net === 'devnet' ? '?cluster=devnet' : ''}`;
     $('success').replaceChildren(h('div', { class: 'success' }, h('h3', { text: `$${meta.symbol} is live` }),
       h('p', { class: 'note', text: `${SIDE_LABEL[st.side]} side · mint ${mint.publicKey.toBase58()}` }),
-      h('div', { class: 'acts' }, h('a', { class: 'btn primary', href: '/sol-coin?pool=' + pool.toBase58(), text: 'Open coin page' }), h('a', { class: 'btn', href: ex('tx', sig), target: '_blank', rel: 'noopener', text: 'View transaction ↗' }), h('a', { class: 'btn', href: ex('address', pool.toBase58()), target: '_blank', rel: 'noopener', text: 'View pool ↗' }))));
-    loadList();
+      h('div', { class: 'acts' }, h('a', { class: 'btn primary', href: '/coin?pool=' + pool.toBase58(), text: 'Open coin page' }), h('a', { class: 'btn', href: ex('tx', sig), target: '_blank', rel: 'noopener', text: 'View transaction ↗' }), h('a', { class: 'btn', href: ex('address', pool.toBase58()), target: '_blank', rel: 'noopener', text: 'View pool ↗' }))));
+    loadList(true);
   } catch (e) {
     console.error(e);
     const known = /Image|Name|Symbol|side|upload/i.test(e.message);
@@ -103,16 +102,13 @@ async function onLaunch() {
 
 const toDataUrl = (file) => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(file); });
 
-async function loadList() {
+async function loadList(fresh = false) {
   const box = $('list');
   try {
-    const pools = (await Promise.all(Object.values(st.cfg.configs).map((c) => st.client.state.getPoolsByConfig(c)))).flat();
-    if (!pools.length) { box.replaceChildren(h('p', { class: 'note', text: 'No Janus coins on devnet yet. Launch the first.' })); return; }
-    const mints = pools.map((p) => p.account.poolState?.baseMint ?? p.account.baseMint);
-    const coins = await coinInfos(st.conn, mints);
-    const rows = await Promise.all(pools.map(async (p, i) => ({ ...coins[i], prog: await st.client.state.getPoolQuoteTokenCurveProgress(p.publicKey).catch(() => 0), pool: p.publicKey.toBase58() })));
-    box.replaceChildren(...rows.map((r) => h('a', { class: 'crow', href: '/sol-coin?pool=' + r.pool, style: 'padding:10px 0;border-bottom:1px dashed var(--line2);display:flex;justify-content:space-between;gap:10px;align-items:center;color:inherit;text-decoration:none' },
+    const rows = await janusCoins({ fresh });
+    if (!rows.length) { box.replaceChildren(h('p', { class: 'note', text: 'No Janus coins yet. Launch the first.' })); return; }
+    box.replaceChildren(...rows.slice(0, 12).map((r) => h('a', { class: 'crow', href: coinHref(r), style: 'padding:10px 0;border-bottom:1px dashed var(--line2);display:flex;justify-content:space-between;gap:10px;align-items:center;color:inherit;text-decoration:none' },
       h('span', { style: 'min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, h('b', { text: r.name }), ' ', h('small', { class: 'mono', text: '$' + r.symbol })),
-      h('span', { style: 'display:flex;gap:8px;align-items:center;flex:none' }, r.side ? h('span', { class: 'badge ' + r.side, text: (r.side === 'bull' ? '▲ ' : '▼ ') + SIDE_LABEL[r.side] }) : h('span', { class: 'badge none', text: 'No side' }), h('small', { class: 'mono', text: (r.prog * 100).toFixed(1) + '%' })))));
-  } catch (e) { console.error(e); box.replaceChildren(h('p', { class: 'note', text: 'Could not load devnet coins right now.' })); }
+      h('span', { style: 'display:flex;gap:8px;align-items:center;flex:none' }, sideBadge(r.side), h('small', { class: 'mono', text: fmtPct(r.progress) })))));
+  } catch (e) { console.error(e); box.replaceChildren(h('p', { class: 'note', text: 'Could not load coins right now.' })); }
 }

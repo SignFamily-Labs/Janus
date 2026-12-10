@@ -1,45 +1,29 @@
-// Bundles the launch page and the trade panel (viem + our helpers). Everything else is plain static files.
+// Bundles one script per page into site/app/. Shared code (web3.js, the Meteora SDK) is split into
+// common chunks, so it downloads once and is cached across pages.
+// The Elysium version of Janus is hidden for now: its sources stay in src/ (and tested), the site
+// as it last ran is tagged elysium-final, and nothing of it is built or served.
 import { build } from 'esbuild';
+import { rm } from 'node:fs/promises';
+
+await rm('site/app', { recursive: true, force: true });
 await build({
-  entryPoints: ['src/launch-app.mjs'],
+  entryPoints: {
+    home: 'src/sol/home-app.mjs',
+    explore: 'src/sol/explore-app.mjs',
+    launch: 'src/sol/launch-app.mjs',
+    coin: 'src/sol/coin-app.mjs',
+    me: 'src/sol/me-app.mjs',
+    rules: 'src/sol/rules-app.mjs',
+  },
   bundle: true,
-  format: 'esm',
-  minify: true,
-  target: 'es2022',
-  outfile: 'site/launch.bundle.js',
-  legalComments: 'none',
-});
-// The coin page's buy/sell panel (viem + the router), loaded on demand by site/js/coin.js.
-await build({
-  entryPoints: ['src/trade-app.mjs'],
-  bundle: true,
-  format: 'esm',
-  minify: true,
-  target: 'es2022',
-  outfile: 'site/trade.bundle.js',
-  legalComments: 'none',
-});
-// Solana preview (Meteora DBC + web3.js). Needs Node's Buffer in the browser.
-await build({
-  entryPoints: ['src/sol/launch-app.mjs'],
-  bundle: true,
+  splitting: true,
   format: 'esm',
   minify: true,
   target: 'es2022',
   platform: 'browser',
   define: { global: 'globalThis', 'process.env.NODE_ENV': '"production"' },
-  outfile: 'site/sol.bundle.js',
+  outdir: 'site/app',
+  chunkNames: 'chunk-[hash]',
   legalComments: 'none',
 });
-await build({
-  entryPoints: ['src/sol/coin-app.mjs'],
-  bundle: true,
-  format: 'esm',
-  minify: true,
-  target: 'es2022',
-  platform: 'browser',
-  define: { global: 'globalThis', 'process.env.NODE_ENV': '"production"' },
-  outfile: 'site/sol-coin.bundle.js',
-  legalComments: 'none',
-});
-console.log('built site/launch.bundle.js, site/trade.bundle.js, site/sol.bundle.js and site/sol-coin.bundle.js');
+console.log('built site/app/ (home, explore, launch, coin, me, rules)');

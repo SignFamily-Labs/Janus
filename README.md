@@ -1,56 +1,39 @@
 # Janus
 
-**Pick a side.** Janus is a launchpad on [Elysium](https://montramarkets.xyz) where every coin joins the Bulls or the Bears. It is a front-end built on top of Montra's launch factory: no custom contracts, no custody.
+**Pick a side.** Janus is a launchpad on **Solana** where every coin joins the Bulls or the Bears. Coins launch on Meteora's Dynamic Bonding Curve through Janus's own config keys: no custom programs, no custody.
 
-- **Bulls** pair with HYPE, tokenized stocks or 3x long tokens.
+- **Bulls** fit pairs with real stocks (TSLAx, NVDAx, SPYx on mainnet). Any listed pair is allowed.
 - **Bears** are a team and a rivalry. A Bear coin is a game, not a short, a hedge or an inverse position.
-- One transaction creates the coin, its Uniswap v4 pool and its locked liquidity. The supply has no owner, no mint and no tax.
-- The creator side of every fee is split **Janus 10% · creator 60% · holders 30%**, written into the pool at launch and shown before you sign.
+- The side is written into the coin's metadata (an attribute and a `Side: Bull|Bear · launched on Janus` line), so Janus indexes it from chain.
+- Trading fees, after Meteora's 20% cut, split on chain **creator 60% · Janus 40%**. Janus spends 30 of its 40 points buying back and burning that coin.
+- When the curve fills, liquidity graduates to a Meteora DAMM v2 pool and is locked for good.
 
-> Status: early. The site runs, the launch flow is verified on Elysium, and the $JANUS token is not launched. Nothing here is financial advice.
+> Status: **Solana devnet preview** (`site/sol.json`). Mainnet needs the SOL, USDC and stock config keys, a dedicated RPC, and the fee and graduation levels. Nothing here is financial advice.
 
-## What is in the box
+## Pages
 
 | Page | What it does |
 |---|---|
-| `index.html` | The face-off, live balance between sides, latest coins |
-| `explore.html` | Janus coins split by side, plus the stock and 3x markets already on Montra |
-| `coin.html` | Price chart, trades, holders, fee split for one coin |
-| `launch.html` | Stepped launch flow with a live preview |
-| `me.html` | A wallet's launches and holdings (read only) |
-| `rules.html` | What a side means, a fee calculator, the risks |
+| `index.html` | Founders, Bulls vs Bears balance, both columns, closest to graduation, search |
+| `explore.html` | Every Janus coin by side, sortable |
+| `launch.html` | Launch flow: side, coin, pair, fee split, wallet signs |
+| `coin.html?pool=…` | Price, progress, holders, buy and sell on the curve |
+| `me.html` | A wallet's launches, holdings, and creator fee claims |
+| `rules.html` | Sides, fee calculator, graduation, risks |
 
-## How it works
+Page scripts live in `src/sol/*-app.mjs` and are bundled into `site/app/` (`npm run build`). Uploads go to Vercel Blob (`api/sol/upload.js`); locally `scripts/dev.mjs` stores them in `site/dev-uploads/`.
 
-- **Reads:** Montra's public API (`api.montramarkets.xyz`) and the Elysium RPC. Janus coins are the ones launched with our ERC-8021 builder code; their side is read from a `Side: Bull|Bear` line the launch page writes into the coin's description.
-- **Writes:** the launch page calls Montra's `LaunchFactory.launch` from the user's wallet with a three-way fee split, using [viem](https://viem.sh). Janus never holds funds.
-- **Uploads:** Montra's image and metadata endpoints allow no cross-origin POST, so they go through a same-origin proxy (`scripts/dev.mjs` locally, a rewrite in `netlify.toml` when deployed).
+## Chains
+
+- **Solana**: live (devnet preview for now).
+- **Elysium**: hidden. The site as it last ran on Elysium is tagged `elysium-final`. Its launch and trade sources (`src/launch-app.mjs`, `src/trade-app.mjs`, `src/claim-app.mjs`, `src/trade-lib.mjs`, `abi/`) stay in the repo and in the tests, but nothing of it is built or served.
+- More chains (Robinhood chain next) plug in later behind a chain switch.
 
 ## Run it
 
 ```bash
 npm install
-npm run build   # bundles the launch page (viem) into site/launch.bundle.js
+npm run build   # page bundles into site/app/
 npm run dev     # http://localhost:4177
-npm test        # launch-parameter tests against Montra's real ABI
+npm test
 ```
-
-Config lives in `site/site.json`: `treasury` (receives the Janus fee slot), `builderCode`, the chain id and endpoints. With `treasury` unset, launching is disabled.
-
-## Layout
-
-```
-site/        static pages, styles.css, js/ (common, data, page scripts)
-src/         launch-lib.mjs (pure helpers), launch-app.mjs (wallet and launch flow)
-abi/         Montra LaunchFactory ABI
-scripts/     dev server with the upload proxy, bundler
-test/        node:test suite
-```
-
-## Design
-
-A Roman coin with two faces, split down the middle. Near-black, bone type, a serif display face and a gold seam. Bull is teal `#26b5a2`, Bear is vermilion `#f0603a`; the pair is checked for colour-blind safety and every side mark also carries an arrow and a label.
-
-## Risks
-
-Prices are set only by trading and a coin can fall to almost nothing. Stock tokens follow US market hours, have thin pools here and can be paused by their issuers. 3x long tokens decay in choppy markets. Holder rewards depend on trading fees and are not a promise of yield. Janus is not affiliated with Montra.

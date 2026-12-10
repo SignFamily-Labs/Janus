@@ -8,9 +8,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:ital,wght@0,400;0,500;0,600;1,400;1,500&family=JetBrains+Mono:wght@400;500&display=swap">
 <title>Janus · Pick a side</title>
-<meta name="description" content="Janus is a launchpad on Elysium where every coin joins the Bulls or the Bears.">
+<meta name="description" content="Janus is a launchpad on Solana where every coin joins the Bulls or the Bears.">
 <meta property="og:title" content="Janus · Pick a side">
-<meta property="og:description" content="Launch a coin on Elysium in one transaction. Every coin joins the Bulls or the Bears.">
+<meta property="og:description" content="Launch a coin on Solana in one transaction. Every coin joins the Bulls or the Bears.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -18,23 +18,23 @@
 <main id="main" tabindex="-1">
   <section class="hero onblue" id="hero">
     <div class="wrap hero-body">
-      <span class="kicker"><i>▲</i>Live on Elysium</span>
+      <span class="kicker" id="netflag"><i>▲</i>Live on Solana</span>
       <h1>Pick a <span class="b">side.</span></h1>
-      <p class="lede">Launch a coin in one transaction. Join the Bulls or the Bears, and pair it with HYPE or a real stock like Tesla or Nvidia.</p>
+      <p class="lede">Launch a coin in one transaction. Join the Bulls or the Bears, and pair it with SOL, USDC or a real stock like Tesla or Nvidia.</p>
       <div class="hero-acts">
         <a class="btn lg" href="/launch?side=bull"><span>▲ Launch a Bull</span><i class="arr">→</i></a>
         <a class="btn lg bear" href="/launch?side=bear"><span>Launch a Bear ▼</span><i class="arr">→</i></a>
       </div>
     </div>
-    <div class="ticker" aria-label="Most traded coins on Elysium"><div class="ticker-track" id="ticker-track"></div></div>
+    <div class="ticker" aria-label="Janus coins on Solana"><div class="ticker-track" id="ticker-track"></div></div>
   </section>
 
   <section class="wrap">
     <div class="stats4">
-      <div><span>Coins launched today</span><b id="e-launches">…</b></div>
-      <div><span>Traded in 24h</span><b id="e-vol">…</b></div>
-      <div><span>Trades in 24h</span><b id="e-swaps">…</b></div>
-      <div><span>Paid in fees in 24h</span><b id="e-fees">…</b></div>
+      <div><span>Janus coins</span><b id="s-coins">…</b></div>
+      <div><span>SOL in bonding curves</span><b id="s-raised">…</b></div>
+      <div><span>Bull coins</span><b id="s-bull">…</b></div>
+      <div><span>Bear coins</span><b id="s-bear">…</b></div>
     </div>
     <hr class="dash">
     <div class="statement reveal">
@@ -47,9 +47,9 @@
     <div class="wrap reveal">
       <div class="panel" id="panel">
         <div class="panel-head">
-          <div><h2>The board</h2><p id="board-sub">Live from Elysium</p></div>
+          <div><h2>The board</h2><p id="board-sub">Live from Solana</p></div>
           <div class="finder" id="finder">
-            <label class="search"><span aria-hidden="true">⌕</span><input id="find" type="search" placeholder="Paste a coin address or search a name…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list"></label>
+            <label class="search"><span aria-hidden="true">⌕</span><input id="find" type="search" placeholder="Search a name, or paste a token or pool address…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list"></label>
             <div class="find-list" id="find-list" role="listbox" hidden></div>
           </div>
           <div class="seg" role="group" aria-label="Show"><button type="button" class="on" data-show="both">Both</button><button type="button" data-show="bull">Bulls</button><button type="button" data-show="bear">Bears</button></div>
@@ -72,10 +72,10 @@
             <div class="pcell" data-col="bull"><div class="col-head bull-t"><h3>▲ Bulls</h3><span class="muted" id="bull-n"></span></div><div id="list-bull"></div></div>
             <div class="pcell" data-col="bear"><div class="col-head bear-t"><h3>Bears ▼</h3><span class="muted" id="bear-n"></span></div><div id="list-bear"></div></div>
           </div>
-          <div class="pcell" id="montra-cell">
-            <div class="col-head"><h3>Trending on <em>Elysium</em></h3><span class="muted">Most traded in the last 24h · no side yet</span></div>
-            <div class="mgrid" id="list-montra"><p class="muted fs-14" style="padding:14px 2px">Loading…</p></div>
-            <p class="mfoot"><a href="/explore?tab=lane">Stock and 3x markets →</a><a href="/launch">Pick a side and launch your own →</a></p>
+          <div class="pcell" id="grad-cell">
+            <div class="col-head"><h3>Closest to <em>graduation</em></h3><span class="muted">When a curve fills, its coin moves to a locked Meteora pool</span></div>
+            <div class="mgrid" id="list-grad"><p class="muted fs-14" style="padding:14px 2px">Loading…</p></div>
+            <p class="mfoot"><a href="/explore">See every coin →</a><a href="/launch">Pick a side and launch your own →</a></p>
           </div>
         </div>
       </div>
@@ -87,14 +87,25 @@
       <div class="section-head"><div><p class="eyebrow">How it works</p><h2>One transaction. <em>Two faces.</em></h2></div></div>
       <div class="steps">
         <div class="step"><div class="n">01 / Side</div><h3>Choose a side</h3><p>Every coin joins the Bulls or the Bears, written on the coin for good. A Bear is a team, not a short.</p></div>
-        <div class="step"><div class="n">02 / Pair</div><h3>Pick a pair</h3><p>HYPE, Tesla, Nvidia, the S&amp;P 500, SpaceX, Anthropic or a 3x long. Your fees are paid in the asset you pick.</p></div>
-        <div class="step"><div class="n">03 / Fees</div><h3>Share the fees</h3><p>The creator side of every fee splits 60% to you, 30% to your holders and 10% to Janus. No owner, no mint, and the pool can never be pulled.</p></div>
+        <div class="step"><div class="n">02 / Pair</div><h3>Pick a pair</h3><p>SOL, USDC, or a real stock: Tesla, Nvidia or the S&amp;P 500. Your fees are paid in the asset you pick.</p></div>
+        <div class="step"><div class="n">03 / Fees</div><h3>Share the fees</h3><p>Trading fees split 60% to you, 30% to buying back and burning your coin, and 10% to Janus. When the curve fills, liquidity moves to Meteora and is locked for good.</p></div>
       </div>
     </div>
   </section>
 
   <section class="section tight" style="padding-top:20px">
-    <div class="wrap reveal" id="open-ground"></div>
+    <div class="wrap reveal" id="open-ground">
+      <div class="ground">
+        <div class="ground-num"><b>3</b><span>stock pairs at launch</span></div>
+        <div>
+          <p class="eyebrow">Stock pairs</p>
+          <h2>Pair a coin with <em>a real stock.</em></h2>
+          <p class="lede">Tesla, Nvidia and the S&amp;P 500 trade on Solana as xStocks. A Janus coin can pair with one, so its fees are paid in that stock.</p>
+          <div class="chips" style="margin-top:18px"><span class="chip">Tesla · TSLAx</span><span class="chip">Nvidia · NVDAx</span><span class="chip">S&amp;P 500 · SPYx</span></div>
+          <p class="note" id="stock-note" style="margin-top:14px"></p>
+        </div>
+      </div>
+    </div>
   </section>
 
   <section class="band onblue" id="band">
@@ -105,6 +116,6 @@
     </div>
   </section>
 </main>
-<script type="module" src="js/home.js"></script>
+<script type="module" src="app/home.js?v=1"></script>
 </body>
 </html>

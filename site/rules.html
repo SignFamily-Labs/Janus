@@ -12,12 +12,12 @@
 </head>
 <body>
 <main id="main" tabindex="-1">
-  <section class="pagehead" data-face="bear"><div class="wrap"><p class="eyebrow">Rules and fees</p><h1>No <em>fine print.</em></h1><p class="lede">What a side means, where every fee goes, and the risks, in plain words.</p></div></section>
+  <section class="pagehead" data-face="bear"><div class="wrap"><p class="eyebrow">Rules and fees</p><h1>No <em>fine print.</em></h1><p class="lede">What a side means, where every fee goes, how a coin graduates, and the risks, in plain words.</p></div></section>
 
   <section class="section tight"><div class="wrap">
     <div class="two-faces">
-      <div class="facecard bull"><span class="badge bull">▲ Bull</span><h3>Long the future</h3><p>A Bull coin is a team for optimists and builders. It fits pairs with stocks and 3x long tokens, but any listed pair is allowed.</p><p class="note">Only a coin paired with a 3x long token carries a long asset, and that token decays in choppy markets.</p></div>
-      <div class="facecard bear"><span class="badge bear">▼ Bear</span><h3>Fade the crowd</h3><p>A Bear coin is a team for skeptics and contrarians. It is a game and a rivalry.</p><p class="note"><b style="color:var(--ink)">It is not a short, a hedge or an inverse position.</b> No short asset is listed on Elysium yet. If one is, Bear coins can pair to it.</p></div>
+      <div class="facecard bull"><span class="badge bull">▲ Bull</span><h3>Long the future</h3><p>A Bull coin is a team for optimists and builders. It fits a pair with a real stock, but any listed pair is allowed.</p><p class="note">Pairing with a stock token is not owning the stock. The coin’s price is set only by its own trading.</p></div>
+      <div class="facecard bear"><span class="badge bear">▼ Bear</span><h3>Fade the crowd</h3><p>A Bear coin is a team for skeptics and contrarians. It is a game and a rivalry.</p><p class="note"><b style="color:var(--ink)">It is not a short, a hedge or an inverse position.</b> Buying a Bear coin goes up only if people buy that coin.</p></div>
     </div>
   </div></section>
 
@@ -25,29 +25,36 @@
     <div class="section-head"><div><p class="eyebrow">The fee calculator</p><h2>Where every <em>fee</em> goes</h2></div></div>
     <div class="calc">
       <div>
-        <p class="note" style="margin:0 0 8px">Trading fee tier</p><div class="chips" id="tiers"></div>
-        <label class="note" for="amt" style="display:block;margin:22px 0 8px">Amount traded</label><input id="amt" name="amt" inputmode="decimal" autocomplete="off" value="1000" style="max-width:200px">
-        <p class="note" style="margin:22px 0 8px">Where the price is</p><div class="chips" id="phase"></div>
-        <p class="note" style="margin-top:22px">Liquidity providers earn an extra fee once a coin passes the LP line (142.6x its opening price). That fee is experimental and the protocol may change it.</p>
+        <label class="note" for="amt" style="display:block;margin:0 0 8px">Amount traded, in SOL</label><input id="amt" name="amt" inputmode="decimal" autocomplete="off" value="10" style="max-width:200px">
+        <p class="note" style="margin-top:22px" id="feeline">Every trade on the bonding curve pays a trading fee, included in the price you see before you sign.</p>
+        <p class="note">Meteora, which runs the curve, keeps 20% of each fee. The rest is split on chain: 60% to the coin’s creator and 40% to Janus. Janus spends 30 of those 40 points buying back and burning that coin, and keeps 10.</p>
       </div>
       <div class="card" id="out"></div>
     </div>
   </div></section>
 
   <section class="section tight"><div class="wrap"><div class="prose">
+    <h2 style="margin-bottom:24px">How a coin <em>graduates</em></h2>
+    <ul class="plain">
+      <li><b>It starts on a bonding curve.</b> The price rises as people buy and falls as they sell. The coin page shows how full the curve is.</li>
+      <li><b>When the curve fills, the coin graduates.</b> Its liquidity moves to a Meteora pool, and that liquidity is locked for good. Nobody can pull it.</li>
+      <li><b>After graduation, fees keep flowing.</b> The locked liquidity earns the pool’s trading fees: 60% to the creator and 40% to Janus.</li>
+    </ul>
+  </div></div></section>
+
+  <section class="section tight"><div class="wrap"><div class="prose">
     <h2 style="margin-bottom:24px">The <em>risks</em></h2>
     <ul class="plain">
       <li><b>Prices are set only by trading.</b> A coin can fall to almost nothing, and nobody supports its price.</li>
       <li><b>Names, images and links are the creator's.</b> Janus does not check them, and a coin named after something is not endorsed by it.</li>
-      <li><b>Stock tokens</b> follow US market hours, their pools on Elysium are new and thin, and their issuers can pause them or bar addresses.</li>
-      <li><b>3x long tokens</b> lose value in choppy markets even when the stock ends flat, and a large drop can wipe out most of their value.</li>
-      <li><b>Holder rewards depend on trading.</b> A coin that pays its holders pays only what trading fees produce. Nothing here is a promise of yield.</li>
-      <li><b>The fee split is fixed at launch.</b> Creators cannot lower the trading fee afterwards on a Janus coin.</li>
-      <li><b>Liquidity is locked for good</b> and the supply has no owner, no mint, no tax and no pause. That protects holders from some risks, not from price risk.</li>
-      <li>Janus is a front-end built on Montra and is not affiliated with it. Nothing here is financial advice.</li>
+      <li><b>Stock tokens</b> are issued by a third party. The issuer can pause them and can move them out of any address.</li>
+      <li><b>The buyback is done by Janus,</b> from its share of the fees, not by the pool on its own. It is only as large as trading makes it. Nothing here is a promise of returns.</li>
+      <li><b>The fee split is fixed at launch.</b> Nobody can change it for a coin afterwards.</li>
+      <li><b>Locked liquidity</b> protects holders from a pulled pool. It does not protect anyone from price risk.</li>
+      <li>Janus is a front-end built on Meteora’s Dynamic Bonding Curve and is not affiliated with Meteora. Nothing here is financial advice.</li>
     </ul>
   </div></div></section>
 </main>
-<script type="module" src="js/rules.js"></script>
+<script type="module" src="app/rules.js?v=2"></script>
 </body>
 </html>
