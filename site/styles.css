@@ -744,3 +744,13 @@ footer .wrap{display:block}
 .foot-top nav{flex-wrap:wrap;gap:12px 26px}
 footer .brand{color:var(--cream)}
 .foot-base{display:flex;justify-content:space-between;gap:10px 30px;flex-wrap:wrap;padding-top:22px;border-top:1px solid rgba(243,238,219,.18);opacity:.7}
+
+/* Nav labels in caps, like the eyebrows */
+.top .navring a span{text-transform:uppercase;letter-spacing:.06em;font-size:var(--fs-12)}
+footer nav a{text-transform:uppercase;letter-spacing:.06em;font-size:var(--fs-12)}
+/* Footer: follow on X */
+.foot-x{display:grid;gap:4px;text-align:right;text-decoration:none;color:var(--cream)}
+.foot-x span{font:var(--fs-12) var(--mono);letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+.foot-x b{font:400 var(--fs-26)/1.1 var(--serif);letter-spacing:-.01em}
+.foot-x:hover b{text-decoration:underline;text-underline-offset:4px}
+@media(max-width:700px){.foot-x{text-align:left}}
