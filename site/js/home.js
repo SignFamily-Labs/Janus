@@ -3,7 +3,7 @@ import { janusCoins, totals, balance, stockLane, quoteName, founders } from './d
 import { ticker } from './ticker.js';
 import { scene } from './engrave.js';
 
-mountChrome('index.html');
+mountChrome('/');
 reveal();
 scene($('#hero'), 'pair');
 scene($('#band'), 'center');
@@ -23,7 +23,7 @@ $('#board-sub').textContent = 'Live from Elysium · ' + new Date().toLocaleDateS
   async function show(coins) {
     const ours = await janusCoins().catch(() => []);
     const side = Object.fromEntries(ours.map((c) => [c.address, c.side]));
-    items = coins.map((c) => h('a', { class: 'find-row', href: 'coin.html?a=' + c.address, role: 'option' },
+    items = coins.map((c) => h('a', { class: 'find-row', href: '/coin?a=' + c.address, role: 'option' },
       avatar(c),
       h('div', { class: 'nm' }, h('b', {}, c.symbol, side[c.address] ? ' ' : '', side[c.address] ? sideBadgeMini(side[c.address]) : ''), h('small', { text: c.name + ' · ' + quoteName(c.quote?.symbol) })),
       h('div', { class: 'fig' }, fmt.usd(c.marketCapUsd), h('small', { class: changeClass(c.change24hPct), text: c.change24hPct == null ? 'no trades' : fmt.pct(c.change24hPct) }))));
@@ -71,7 +71,7 @@ for (const b of $$('.seg button')) b.addEventListener('click', () => {
 const n = (x) => fmt.int(Math.round(x));
 
 function row(c) {
-  return h('a', { class: 'row', href: 'coin.html?a=' + c.address },
+  return h('a', { class: 'row', href: '/coin?a=' + c.address },
     avatar(c),
     h('div', { class: 'nm' }, h('b', { text: c.symbol }), h('small', { text: c.name + ' · ' + quoteName(c.quote.symbol) })),
     h('div', { class: 'fig' }, fmt.usd(c.marketCapUsd), h('small', { class: changeClass(c.change24hPct), text: c.change24hPct == null ? 'no trades' : fmt.pct(c.change24hPct) })),
@@ -79,7 +79,7 @@ function row(c) {
 }
 function emptyCol(side) {
   const bull = side === 'bull';
-  return h('a', { class: 'claim ' + side, href: 'launch.html?side=' + side },
+  return h('a', { class: 'claim ' + side, href: '/launch?side=' + side },
     h('span', { class: 'claim-k', text: 'Unclaimed' }),
     h('b', { text: bull ? 'No Bull has launched yet.' : 'No Bear has launched yet.' }),
     h('span', { text: 'The first one takes the whole side.' }),
@@ -110,12 +110,12 @@ async function janus() {
 
 function founderCard(side, c) {
   const bull = side === 'bull', title = bull ? 'Founder of the Bulls' : 'Founder of the Bears';
-  if (!c) return h('a', { class: 'founder empty ' + side, href: 'launch.html?side=' + side },
+  if (!c) return h('a', { class: 'founder empty ' + side, href: '/launch?side=' + side },
     h('span', { class: 'badge ' + side, text: (bull ? '▲ ' : '▼ ') + title }),
     h('b', { text: bull ? 'The Bulls’ seat is empty.' : 'The Bears’ seat is empty.' }),
     h('span', { text: `The first ${bull ? 'Bull' : 'Bear'} launched on Janus is pinned here as its founder, for good.` }),
     h('span', { class: 'go', text: 'Claim the seat →' }));
-  return h('a', { class: 'founder ' + side, href: 'coin.html?a=' + c.address },
+  return h('a', { class: 'founder ' + side, href: '/coin?a=' + c.address },
     h('span', { class: 'badge ' + side, text: (bull ? '▲ ' : '▼ ') + title }),
     h('div', { class: 'founder-coin' }, avatar(c, 56), h('div', {}, h('b', { text: '$' + c.symbol }), h('span', { text: c.name + ' · launched ' + fmt.ago(c.launchedAt) }))),
     h('span', { class: 'go', text: 'Open coin →' }));
@@ -138,7 +138,7 @@ async function openGround() {
       h('p', { class: 'eyebrow', text: 'Open ground' }),
       h('h2', {}, 'Stock and 3x pairs are ', h('em', { text: 'wide open.' })),
       h('p', { class: 'lede', text: `Elysium has ${fmt.int(lane.markets)} coins paired to tokenized stocks and 3x long tokens. Only ${lane.active} traded in the last day, ${share.toFixed(1)}% of Elysium's ${fmt.usd(lane.montraVol)} in daily volume. That is the room Janus is built to fill.` }),
-      h('a', { class: 'btn', href: 'explore.html?tab=lane' }, h('span', { text: 'See the stock and 3x markets' }), h('i', { class: 'arr', text: '→' })))));
+      h('a', { class: 'btn', href: '/explore?tab=lane' }, h('span', { text: 'See the stock and 3x markets' }), h('i', { class: 'arr', text: '→' })))));
 }
 
 // Montra's most traded coins. They were not launched on Janus, so they carry no side.
@@ -147,7 +147,7 @@ async function montra() {
   const ours = new Set(mine.map((c) => c.address));
   const list = (top.tokens ?? []).filter((t) => !ours.has(t.address) && (t.volume24hUsd ?? 0) > 0).slice(0, 8);
   if (!list.length) throw new Error('no Montra coins');
-  $('#list-montra').replaceChildren(...list.map((c, i) => h('a', { class: 'row mrow', href: 'coin.html?a=' + c.address },
+  $('#list-montra').replaceChildren(...list.map((c, i) => h('a', { class: 'row mrow', href: '/coin?a=' + c.address },
     h('span', { class: 'rank', text: String(i + 1).padStart(2, '0') }),
     avatar(c),
     h('div', { class: 'nm' }, h('b', { text: c.symbol }), h('small', { text: c.name + ' · ' + quoteName(c.quote?.symbol) })),

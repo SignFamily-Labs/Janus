@@ -6,7 +6,7 @@ import { coinFace } from '../site/js/coin-mark.js';
 import { quoteName, quoteGroup, GROUPS } from '../site/js/data.js';
 import { SOCIAL_ICONS } from '../site/js/social-icons.js';
 
-mountChrome('launch.html');
+mountChrome('/launch');
 const $ = (id) => document.getElementById(id);
 const st = { site: null, cfg: null, account: null, quote: null, fee: 20000, win: 0, side: null, image: null, imgUrl: null };
 // Creator side of each fee tier below the LP line, in % of volume (Montra docs, Fees).
@@ -120,7 +120,6 @@ function setAccount(acct, fromHeader = false) {
 }
 async function connect() {
   try {
-    if (!window.ethereum) throw new Error('No wallet found. Install an EVM wallet that can add a custom network.');
     const acct = await wallet.connect();
     if (!acct) throw new Error('No account was shared by the wallet.');
     await ensureChain(); setAccount(acct, true);
@@ -185,7 +184,7 @@ async function launch() {
     const sym = $('symbol').value.trim().replace(/^\$/, '');
     const text = encodeURIComponent(`Just launched $${sym} on Janus. I picked a side. #Elysium`);
     $('success').replaceChildren(h('div', { class: 'success' }, h('h3', { text: 'Launched.' }), h('p', { class: 'muted', style: 'margin:0', text: `$${sym} is live on Elysium. It can take a minute to show on the board.` }),
-      h('div', { class: 'acts' }, token ? h('a', { class: 'btn primary', href: 'coin.html?a=' + token, text: 'Open your coin' }) : null, token ? h('a', { class: 'btn', href: 'coin.html?a=' + token, text: 'Open your coin →' }) : null, h('a', { class: 'btn', href: `https://x.com/intent/tweet?text=${text}`, target: '_blank', rel: 'noopener noreferrer', text: 'Share on X ↗' }))));
+      h('div', { class: 'acts' }, token ? h('a', { class: 'btn primary', href: '/coin?a=' + token, text: 'Open your coin' }) : null, token ? h('a', { class: 'btn', href: '/coin?a=' + token, text: 'Open your coin →' }) : null, h('a', { class: 'btn', href: `https://x.com/intent/tweet?text=${text}`, target: '_blank', rel: 'noopener noreferrer', text: 'Share on X ↗' }))));
   } catch (e) { fail(e); refresh(); }
 }
 

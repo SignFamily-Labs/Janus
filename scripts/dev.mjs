@@ -27,6 +27,7 @@ http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/montra-api/')) return await proxy(req, res, url.pathname.slice('/montra-api'.length));
     let p = decodeURIComponent(url.pathname);
     if (p.endsWith('/')) p += 'index.html';
+    if (!path.extname(p)) p += '.html'; // clean links: /launch serves launch.html, as on Vercel
     const file = path.join(root, p);
     if (!file.startsWith(root + path.sep)) { res.writeHead(403).end('forbidden'); return; }
     const body = await fs.readFile(file);

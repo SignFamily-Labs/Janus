@@ -94,14 +94,14 @@ export const wallet = {
     if (this.account) { this.listen(); this.emit(); }
   },
   async connect() {
-    if (!window.ethereum) throw new Error('No wallet found. Install an EVM wallet such as MetaMask.');
+    if (!window.ethereum) { walletSheet(); throw new Error('No wallet in this browser. Choose your wallet to open Janus inside it.'); }
     const a = await window.ethereum.request({ method: 'eth_requestAccounts' });
     this.remember(a[0]);
     this.listen(); this.paint(); this.emit();
     return this.account;
   },
   disconnect() { this.remember(null); this.paint(); this.emit(); },
-  toggle() { return this.account ? this.disconnect() : this.connect().catch((e) => { console.error(e); if (/No wallet/.test(e.message)) alert(e.message); }); },
+  toggle() { return this.account ? this.disconnect() : this.connect().catch((e) => { if (!/No wallet/.test(e.message)) console.error(e); }); },
   paint() {
     const b = $('#connect'); if (!b) return;
     b.replaceChildren(h('i', { class: 'dot', 'aria-hidden': 'true' }), h('span', { text: this.account ? fmt.short(this.account) : 'Connect wallet' }));
@@ -109,6 +109,33 @@ export const wallet = {
     b.title = this.account ? 'Connected. Click to disconnect.' : '';
   },
 };
+
+// No wallet in this browser. On a phone that's normal: Safari and Chrome have none. Offer to reopen this
+// same page inside a wallet app's own browser, where connecting works. On a computer, point to an extension.
+const MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+function walletSheet() {
+  document.querySelector('.wsheet')?.remove();
+  const here = location.href, bare = here.replace(/^https?:\/\//, ''), enc = encodeURIComponent(here);
+  const apps = [
+    ['MetaMask', 'https://metamask.app.link/dapp/' + bare, '#f6851b'],
+    ['Rabby', 'https://rabby.io/', '#7084ff', true],
+    ['Trust Wallet', 'https://link.trustwallet.com/open_url?coin_id=60&url=' + enc, '#0500ff'],
+    ['OKX Wallet', 'okx://wallet/dapp/url?dappUrl=' + enc, '#111'],
+    ['Coinbase Wallet', 'https://go.cb-w.com/dapp?cb_url=' + enc, '#0052ff'],
+  ].filter((a) => MOBILE ? !a[3] : true);
+  const close = () => sheet.remove();
+  const copy = h('button', { type: 'button', class: 'wcopy', text: 'Copy page link', onclick: async () => { try { await navigator.clipboard.writeText(here); copy.textContent = 'Copied. Paste it in your wallet’s browser.'; } catch { prompt('Copy this link', here); } } });
+  const sheet = h('div', { class: 'wsheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Connect a wallet', onclick: (e) => { if (e.target === sheet) close(); } },
+    h('div', { class: 'wcard' },
+      h('button', { type: 'button', class: 'wx', 'aria-label': 'Close', text: '×', onclick: close }),
+      h('h3', { text: MOBILE ? 'Open Janus in your wallet' : 'No wallet found' }),
+      h('p', { text: MOBILE ? 'Phone browsers can’t reach a wallet directly. Pick your wallet app and Janus opens inside it, ready to connect.' : 'Install a browser wallet extension such as MetaMask or Rabby, then reload this page.' }),
+      MOBILE ? h('div', { class: 'wlist' }, apps.map(([name, href, c]) => h('a', { class: 'wapp', href, rel: 'noopener' }, h('i', { style: 'background:' + c, text: name[0] }), h('span', { text: name }), h('b', { text: '↗' }))))
+        : h('div', { class: 'wlist' }, h('a', { class: 'wapp', href: 'https://metamask.io/download/', target: '_blank', rel: 'noopener noreferrer' }, h('i', { style: 'background:#f6851b', text: 'M' }), h('span', { text: 'Get MetaMask' }), h('b', { text: '↗' })), h('a', { class: 'wapp', href: 'https://rabby.io/', target: '_blank', rel: 'noopener noreferrer' }, h('i', { style: 'background:#7084ff', text: 'R' }), h('span', { text: 'Get Rabby' }), h('b', { text: '↗' }))),
+      MOBILE ? h('div', { class: 'wfoot' }, h('small', { text: 'Other wallet? Open its built-in browser and visit this page.' }), copy) : null));
+  document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', esc); } });
+  document.body.append(sheet);
+}
 
 // A cream pill that sits under the current page and glides to whatever you point at.
 function slider(nav) {
@@ -130,9 +157,9 @@ export function mountChrome(active) {
   if (!document.querySelector('link[rel=icon]')) document.head.append(h('link', { rel: 'icon', href: 'favicon.svg', type: 'image/svg+xml' }));
   const ph = document.querySelector('.pagehead');
   if (ph) import('./engrave.js').then(({ scene }) => scene(ph, 'right', { face: ph.dataset.face }));
-  const nav = [['explore.html', 'Explore'], ['launch.html', 'Launch'], ['me.html', 'My coins'], ['rules.html', 'Rules']];
+  const nav = [['/explore', 'Explore'], ['/launch', 'Launch'], ['/me', 'My coins'], ['/rules', 'Rules']];
   const top = h('header', { class: 'top' }, h('div', { class: 'wrap' },
-    h('a', { class: 'brand', href: 'index.html', 'aria-label': 'Janus home' }, markSVG(), 'JANUS'),
+    h('a', { class: 'brand', href: '/', 'aria-label': 'Janus home' }, markSVG(), 'JANUS'),
     h('nav', { class: 'navring' }, h('i', { class: 'nav-ind', 'aria-hidden': 'true' }), nav.map(([href, label], i) => h('a', { href, ...(href === active ? { 'aria-current': 'page' } : {}) }, h('small', { text: '0' + (i + 1) }), h('span', { text: label })))),
     h('div', { class: 'right' }, h('button', { class: 'btn', id: 'connect', type: 'button', text: 'Connect wallet', onclick: () => wallet.toggle() })),
   ));

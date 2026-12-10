@@ -2,7 +2,7 @@ import { SOCIAL_ICONS } from './social-icons.js';
 import { mountChrome, get, fmt, h, $, avatar, sideBadge, changeClass, wallet } from './common.js';
 import { parseSide, quoteName, janusCoins, founders } from './data.js';
 
-mountChrome('explore.html');
+mountChrome('/explore');
 const addr = (new URLSearchParams(location.search).get('a') ?? '').toLowerCase();
 const app = $('#app');
 const ranges = { '5m': 288, '1h': 168, '1d': 90 };
@@ -74,7 +74,7 @@ function links(meta = {}) {
 function icon(k) { const s = document.createElement('span'); s.className = 'soc-i ' + k; s.innerHTML = SOCIAL_ICONS[k]; return s; }
 
 async function main() {
-  if (!/^0x[0-9a-f]{40}$/.test(addr)) { app.replaceChildren(h('div', { class: 'empty', style: 'margin:80px 0' }, h('h3', { text: 'Coin not found' }), h('a', { class: 'btn', href: 'explore.html', text: 'Back to Explore' }))); return; }
+  if (!/^0x[0-9a-f]{40}$/.test(addr)) { app.replaceChildren(h('div', { class: 'empty', style: 'margin:80px 0' }, h('h3', { text: 'Coin not found' }), h('a', { class: 'btn', href: '/explore', text: 'Back to Explore' }))); return; }
   site = await fetch('site.json').then((r) => r.json()).catch(() => ({}));
   const [d, trades, holders] = await Promise.all([get('/api/tokens/' + addr), get(`/api/tokens/${addr}/trades?limit=12`).catch(() => ({ trades: [] })), get(`/api/tokens/${addr}/holders?limit=8`).catch(() => ({ holders: [] }))]);
   document.title = `${d.symbol} · Janus`;
@@ -96,7 +96,7 @@ async function main() {
   // Buy and sell panel: loads the trade bundle (viem) on demand.
   const tradeCard = h('div', { class: 'card trade', id: 'trade' }, h('p', { class: 'note', text: 'Loading the market…' }));
   const claimBox = h('div', { class: 'claims' });
-  const chainKit = Promise.all([import('../trade.bundle.js?v=2'), get('/api/config')]);
+  const chainKit = Promise.all([import('../trade.bundle.js?v=3'), get('/api/config')]);
   chainKit.then(([m, cfg]) => m.mountTrade(tradeCard, { coin: d, wallet, h, quoteLabel: quoteName(d.quote.symbol), site, cfg, onTraded: () => setTimeout(load, 2500) }))
     .catch((e) => { console.error(e); tradeCard.replaceChildren(h('h3', { text: 'Trading' }), h('p', { class: 'note', text: 'Trading is unavailable for this coin right now.' })); });
   // Claims: creator / Janus slot, holder rewards, and releasing the holders' share.
@@ -106,7 +106,7 @@ async function main() {
   const firsts = side ? founders(await janusCoins().catch(() => [])) : {};
   const isFounder = side && firsts[side]?.address === addr;
   app.replaceChildren(
-    side ? h('div', { class: 'sideband ' + side }, h('span', { text: side === 'bull' ? '▲ This coin fights for the Bulls' : '▼ This coin fights for the Bears' }), isFounder ? h('b', { text: side === 'bull' ? 'Founder of the Bulls' : 'Founder of the Bears' }) : null, h('a', { href: 'launch.html?side=' + side, text: 'Launch for this side →' })) : document.createTextNode(''),
+    side ? h('div', { class: 'sideband ' + side }, h('span', { text: side === 'bull' ? '▲ This coin fights for the Bulls' : '▼ This coin fights for the Bears' }), isFounder ? h('b', { text: side === 'bull' ? 'Founder of the Bulls' : 'Founder of the Bears' }) : null, h('a', { href: '/launch?side=' + side, text: 'Launch for this side →' })) : document.createTextNode(''),
     h('div', { class: 'coinhead', 'data-side': side ?? 'none' }, avatar(d, 76),
       h('div', {}, h('h1', { text: d.name }), h('div', { class: 'meta' }, h('span', { class: 'mono', text: '$' + d.symbol }), sideBadge(side), h('span', { class: 'pill', text: 'Paired with ' + quoteName(d.quote.symbol) }), h('span', { class: 'muted', style: 'font-size:13px', text: 'Launched ' + fmt.ago(d.launchedAt) })), links(d.metadata)),
       h('div', { class: 'cta' }, h('a', { class: 'btn primary', href: '#trade', text: 'Buy or sell ↓', onclick: (e) => { e.preventDefault(); tradeCard.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }))),
@@ -127,4 +127,4 @@ async function main() {
         h('div', { class: 'card' }, h('h3', { text: 'Details' }), addrRow('Token', addr), addrRow('Creator', d.creator), d.description ? h('p', { class: 'note', style: 'white-space:pre-line', text: d.description }) : null,
           h('p', { class: 'note', text: 'Prices are set only by trading. Names, images and links are written by the creator and are not endorsed by Janus.' })))));
 }
-main().catch((e) => { console.error(e); app.replaceChildren(h('div', { class: 'empty', style: 'margin:80px 0' }, h('h3', { text: 'Could not load this coin' }), h('p', { text: String(e.message) }), h('a', { class: 'btn', href: 'explore.html', text: 'Back to Explore' }))); });
+main().catch((e) => { console.error(e); app.replaceChildren(h('div', { class: 'empty', style: 'margin:80px 0' }, h('h3', { text: 'Could not load this coin' }), h('p', { text: String(e.message) }), h('a', { class: 'btn', href: '/explore', text: 'Back to Explore' }))); });

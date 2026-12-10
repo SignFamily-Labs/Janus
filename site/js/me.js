@@ -1,13 +1,13 @@
 import { mountChrome, wallet, get, fmt, h, $, avatar, sideBadge, changeClass } from './common.js';
 import { janusCoins, quoteName } from './data.js';
 
-mountChrome('me.html');
+mountChrome('/me');
 const body = $('#body');
 
 function table(head, rows) {
   return h('div', { class: 'tablewrap' }, h('table', {}, h('thead', {}, h('tr', {}, head.map(([t, n]) => h('th', { class: n ? 'n' : '', text: t })))), h('tbody', {}, rows)));
 }
-const coinCell = (c) => h('td', {}, h('div', { class: 'coincell' }, avatar(c), h('div', {}, h('a', { href: 'coin.html?a=' + c.address }, h('b', { text: c.symbol })), h('small', { text: c.name }))));
+const coinCell = (c) => h('td', {}, h('div', { class: 'coincell' }, avatar(c), h('div', {}, h('a', { href: '/coin?a=' + c.address }, h('b', { text: c.symbol })), h('small', { text: c.name }))));
 
 async function render() {
   const a = wallet.account;
@@ -29,7 +29,7 @@ async function render() {
       h('div', { class: 'metric' }, h('b', { text: fmt.usd(mine.reduce((n, c) => n + (c.volume24hUsd ?? 0), 0)) }), h('span', { text: '24h volume of your coins' }))),
     h('h2', { style: 'font-size:34px;margin-bottom:20px', text: 'Launched on Janus' }),
     mine.length ? table([['Coin'], ['Side'], ['Market cap', 1], ['24h volume', 1], ['Holders', 1]], mine.map((c) => h('tr', {}, coinCell(c), h('td', {}, sideBadge(c.side)), h('td', { class: 'n', text: fmt.usd(c.marketCapUsd) }), h('td', { class: 'n', text: fmt.usd(c.volume24hUsd) }), h('td', { class: 'n', text: fmt.int(c.holders) }))))
-      : h('div', { class: 'empty' }, h('h3', { text: 'Nothing launched yet' }), h('p', { text: 'Pick a side and launch your first coin.' }), h('a', { class: 'btn primary', href: 'launch.html', text: 'Launch a coin' })),
+      : h('div', { class: 'empty' }, h('h3', { text: 'Nothing launched yet' }), h('p', { text: 'Pick a side and launch your first coin.' }), h('a', { class: 'btn primary', href: '/launch', text: 'Launch a coin' })),
     h('h2', { style: 'font-size:34px;margin:64px 0 20px', text: 'Fees to claim' }),
     claimList,
     h('h2', { style: 'font-size:34px;margin:64px 0 20px', text: 'Holdings' }),
@@ -40,7 +40,7 @@ async function render() {
 }
 // Creator shares, Janus's slot and holder rewards, across the coins this wallet launched or holds.
 async function fees(a, coins, mine, holdings, box) {
-  const [m, cfg, site] = await Promise.all([import('../trade.bundle.js?v=2'), get('/api/config'), fetch('site.json').then((r) => r.json())]);
+  const [m, cfg, site] = await Promise.all([import('../trade.bundle.js?v=3'), get('/api/config'), fetch('site.json').then((r) => r.json())]);
   const isTreasury = site.treasury && a.toLowerCase() === site.treasury.toLowerCase();
   const pick = new Map((isTreasury ? coins : mine).map((c) => [c.address, c]));
   for (const x of holdings.slice(0, 40)) if (!pick.has(x.address)) pick.set(x.address, null);
@@ -55,7 +55,7 @@ async function fees(a, coins, mine, holdings, box) {
   };
   for (const c of items) {
     const slot = h('div', { class: 'claims compact' });
-    const row = h('div', { class: 'claimrow', hidden: true }, h('a', { class: 'coincell', href: 'coin.html?a=' + c.address }, avatar(c), h('div', {}, h('b', { text: c.symbol }), h('small', { text: c.name }))), slot);
+    const row = h('div', { class: 'claimrow', hidden: true }, h('a', { class: 'coincell', href: '/coin?a=' + c.address }, avatar(c), h('div', {}, h('b', { text: c.symbol }), h('small', { text: c.name }))), slot);
     rows.push(row);
     m.mountClaims(slot, { coin: c, wallet, h, site, cfg, quoteLabel: quoteName(c.quote.symbol), compact: true, onEmpty: (empty) => { row.hidden = empty; state.set(row, empty); update(); } })
       .catch((e) => { console.error(e); state.set(row, true); update(); });

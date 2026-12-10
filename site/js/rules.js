@@ -1,5 +1,5 @@
 import { mountChrome, h, $ } from './common.js';
-mountChrome('rules.html');
+mountChrome('/rules');
 
 // Montra's published tiers (docs, Fees): percent of volume. creator = creator side before / after the LP line.
 const TIERS = { 1: { creator: [0.6, 0.5], lp: 0.1 }, 2: { creator: [1.6, 1.3], lp: 0.3 }, 3: { creator: [2.6, 2.1], lp: 0.5 }, 5: { creator: [4.6, 3.6], lp: 1 }, 10: { creator: [9.6, 8.6], lp: 1 } };

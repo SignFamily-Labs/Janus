@@ -2,7 +2,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "site",
   "installCommand": "npm install",
-  "cleanUrls": false,
+  "cleanUrls": true,
   "rewrites": [
     { "source": "/montra-api/:path*", "destination": "https://api.montramarkets.xyz/:path*" }
   ]

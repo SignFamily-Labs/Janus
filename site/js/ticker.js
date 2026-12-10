@@ -10,7 +10,7 @@ export async function ticker(track) {
     const items = [...mine.slice(0, 3), ...top.tokens.filter((t) => !ours.has(t.address))];
     const item = (t) => {
       const ch = t.change24hPct;
-      return h('a', { class: 'tk' + (ours.has(t.address) ? ' ours' : ''), href: 'coin.html?a=' + t.address, tabindex: '-1' },
+      return h('a', { class: 'tk' + (ours.has(t.address) ? ' ours' : ''), href: '/coin?a=' + t.address, tabindex: '-1' },
         avatar(t, 20), h('b', { text: t.symbol }),
         h('span', { class: ch > 0 ? 'up' : ch < 0 ? 'down' : 'muted', text: ch == null ? 'new' : (ch > 0 ? '▲ ' : ch < 0 ? '▼ ' : '') + Math.abs(ch).toFixed(1) + '%' }),
         h('span', { class: 'muted', text: fmt.usd(t.volume24hUsd) }));
