@@ -185,7 +185,7 @@ async function launch() {
     const sym = $('symbol').value.trim().replace(/^\$/, '');
     const text = encodeURIComponent(`Just launched $${sym} on Janus. I picked a side. #Elysium`);
     $('success').replaceChildren(h('div', { class: 'success' }, h('h3', { text: 'Launched.' }), h('p', { class: 'muted', style: 'margin:0', text: `$${sym} is live on Elysium. It can take a minute to show on the board.` }),
-      h('div', { class: 'acts' }, token ? h('a', { class: 'btn primary', href: 'coin.html?a=' + token, text: 'Open your coin' }) : null, token ? h('a', { class: 'btn', href: `${MONTRA}/token/${token}`, target: '_blank', rel: 'noopener noreferrer', text: 'View on Montra ↗' }) : null, h('a', { class: 'btn', href: `https://x.com/intent/tweet?text=${text}`, target: '_blank', rel: 'noopener noreferrer', text: 'Share on X ↗' }))));
+      h('div', { class: 'acts' }, token ? h('a', { class: 'btn primary', href: 'coin.html?a=' + token, text: 'Open your coin' }) : null, token ? h('a', { class: 'btn', href: `${MONTRA}/token/${token}`, target: '_blank', rel: 'noopener noreferrer', text: 'Trade now ↗' }) : null, h('a', { class: 'btn', href: `https://x.com/intent/tweet?text=${text}`, target: '_blank', rel: 'noopener noreferrer', text: 'Share on X ↗' }))));
   } catch (e) { fail(e); refresh(); }
 }
 

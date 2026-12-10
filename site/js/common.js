@@ -149,7 +149,7 @@ export function mountChrome(active) {
     solid(); addEventListener('scroll', solid, { passive: true });
   }
   document.body.append(h('footer', {}, h('div', { class: 'wrap' },
-    h('nav', {}, nav.map(([href, label]) => h('a', { href, text: label })), h('a', { href: MONTRA, target: '_blank', rel: 'noopener noreferrer', text: 'Montra ↗' })),
+    h('nav', {}, nav.map(([href, label]) => h('a', { href, text: label }))),
   )));
   wallet.init();
 }

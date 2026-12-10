@@ -55,7 +55,7 @@ function feeCard(d) {
     const parts = s.recipients.map((a, i) => ({ share: s.shares[i], ...Object.fromEntries([['name', label(a)[0]], ['color', label(a)[1]]]) }));
     card.append(h('div', { class: 'splitbar' }, parts.map((p) => h('i', { style: `flex:${p.share};background:${p.color}`, title: p.name }))),
       h('div', { class: 'legend' }, parts.map((p) => h('div', {}, h('span', { class: 'sw', style: `background:${p.color}` }), p.name, h('b', { text: (p.share / 100).toFixed(0) + '%' })))));
-    card.append(h('p', { class: 'note', style: 'margin-top:14px', text: 'Share of the creator side of each fee. Montra also takes 0.4% of every trade. The split is fixed at launch.' }));
+    card.append(h('p', { class: 'note', style: 'margin-top:14px', text: 'Share of the creator side of each fee, fixed at launch. A 0.4% protocol fee also comes off every trade.' }));
   } else card.append(h('p', { class: 'note', text: 'Creator fees go to ' + ({ holders: 'the token holders', creator: 'the creator', wallet: 'one wallet' }[d.recipientKind] ?? 'a wallet') + '. This coin was not launched with the Janus split.' }));
   return card;
 }
@@ -98,7 +98,7 @@ async function main() {
     side ? h('div', { class: 'sideband ' + side }, h('span', { text: side === 'bull' ? '▲ This coin fights for the Bulls' : '▼ This coin fights for the Bears' }), isFounder ? h('b', { text: side === 'bull' ? 'Founder of the Bulls' : 'Founder of the Bears' }) : null, h('a', { href: 'launch.html?side=' + side, text: 'Launch for this side →' })) : document.createTextNode(''),
     h('div', { class: 'coinhead', 'data-side': side ?? 'none' }, avatar(d, 76),
       h('div', {}, h('h1', { text: d.name }), h('div', { class: 'meta' }, h('span', { class: 'mono', text: '$' + d.symbol }), sideBadge(side), h('span', { class: 'pill', text: 'Paired with ' + quoteName(d.quote.symbol) }), h('span', { class: 'muted', style: 'font-size:13px', text: 'Launched ' + fmt.ago(d.launchedAt) })), links(d.metadata)),
-      h('div', { class: 'cta' }, h('a', { class: 'btn primary', href: `${MONTRA}/token/${addr}`, target: '_blank', rel: 'noopener noreferrer', text: 'Trade on Montra ↗' }))),
+      h('div', { class: 'cta' }, h('a', { class: 'btn primary', href: `${MONTRA}/token/${addr}`, target: '_blank', rel: 'noopener noreferrer', text: 'Trade now ↗', title: 'Opens the live market in a new tab' }))),
     h('div', { class: 'cgrid' },
       h('div', { class: 'stack' },
         h('div', { class: 'card' }, h('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px;margin-bottom:6px' },
@@ -113,6 +113,6 @@ async function main() {
         feeCard(d),
         h('div', { class: 'card' }, h('h3', { text: 'Top holders' }), holders.holders.length ? h('table', {}, h('tbody', {}, holderRows)) : h('p', { class: 'note', text: 'No holders yet.' }), h('p', { class: 'note', style: 'margin-top:10px', text: `Top 10 hold ${(holders.top10Pct ?? 0).toFixed(1)}%. ${(holders.inPoolPct ?? 0).toFixed(1)}% is still in the pool.` })),
         h('div', { class: 'card' }, h('h3', { text: 'Details' }), addrRow('Token', addr), addrRow('Creator', d.creator), d.description ? h('p', { class: 'note', style: 'white-space:pre-line', text: d.description }) : null,
-          h('p', { class: 'note', text: 'Prices are set only by trading. Names, images and links are written by the creator and are not endorsed by Janus or Montra.' })))));
+          h('p', { class: 'note', text: 'Prices are set only by trading. Names, images and links are written by the creator and are not endorsed by Janus.' })))));
 }
 main().catch((e) => { console.error(e); app.replaceChildren(h('div', { class: 'empty', style: 'margin:80px 0' }, h('h3', { text: 'Could not load this coin' }), h('p', { text: String(e.message) }), h('a', { class: 'btn', href: 'explore.html', text: 'Back to Explore' }))); });

@@ -26,7 +26,7 @@
           <div class="fields two"><label>Name<input id="name" maxlength="64" autocomplete="off" placeholder="Janus Bull Coin"></label><label>Symbol<input id="symbol" maxlength="17" autocomplete="off" placeholder="JBULL"></label></div>
           <label>Description<textarea id="desc" rows="3" maxlength="440" placeholder="What is it? Why does it exist?"></textarea></label>
           <label class="drop" for="image"><span class="av" id="drop-av">+</span><span><b style="color:var(--ink)">Add an image</b><br><span class="muted" style="font-size:13px">PNG, JPEG, WebP or GIF, 2 MB max. Fixed at launch.</span></span><input id="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
-          <fieldset class="socials"><legend>Links <span class="muted">optional · shown on the coin page and on Montra</span></legend>
+          <fieldset class="socials"><legend>Links <span class="muted">optional · shown on the coin page and wherever it's listed</span></legend>
             <label class="socf"><span class="soc-name">X (Twitter)</span><span class="soc"><span class="soc-i twitter" data-icon="twitter"></span><input id="soc-twitter" autocomplete="off" spellcheck="false" placeholder="@handle or x.com/…"></span></label>
             <label class="socf"><span class="soc-name">Telegram</span><span class="soc"><span class="soc-i telegram" data-icon="telegram"></span><input id="soc-telegram" autocomplete="off" spellcheck="false" placeholder="t.me/group or @group"></span></label>
             <label class="socf"><span class="soc-name">Website</span><span class="soc"><span class="soc-i website" data-icon="website"></span><input id="soc-website" autocomplete="off" spellcheck="false" inputmode="url" placeholder="yourcoin.xyz"></span></label>
@@ -47,7 +47,7 @@
       <div class="lstep"><h3><i>iv</i> Where the fees go</h3>
         <div class="splitbar"><i style="flex:10;background:#0f137a"></i><i style="flex:60;background:#4f54e6"></i><i style="flex:30;background:#aeb0ee"></i></div>
         <div class="legend"><div><span class="sw" style="background:#0f137a"></span>Janus<b>10%</b></div><div><span class="sw" style="background:#4f54e6"></span>You, the creator<b>60%</b></div><div><span class="sw" style="background:#aeb0ee"></span>Your holders, paid in the pair asset<b>30%</b></div></div>
-        <p class="note" style="margin-top:14px">This is the creator side of each fee, fixed at launch. You cannot lower the trading fee later on a split. Montra also takes its own 0.4% of every trade. Liquidity is locked for good and the supply has no owner.</p>
+        <p class="note" style="margin-top:14px">This is the creator side of each fee, set for good at launch, and the trading fee can't be lowered later. A small 0.4% protocol fee comes off every trade. Liquidity is locked for good and the supply has no owner.</p>
       </div>
       <div class="lstep" style="border:0"><h3><i>v</i> Confirm</h3>
         <label class="check"><input type="checkbox" id="risk"><span>I understand prices are set only by trading, a coin can fall to almost nothing, Bear is a game and not a short, and nothing here is a promise of yield.</span></label>
@@ -68,6 +68,6 @@
     </aside>
   </div>
 </main>
-<script type="module" src="launch.bundle.js?v=13"></script>
+<script type="module" src="launch.bundle.js?v=14"></script>
 </body>
 </html>

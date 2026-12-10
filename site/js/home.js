@@ -97,7 +97,7 @@ async function openGround() {
     h('div', {},
       h('p', { class: 'eyebrow', text: 'Open ground' }),
       h('h2', {}, 'Stock and 3x pairs are ', h('em', { text: 'wide open.' })),
-      h('p', { class: 'lede', text: `Montra lists ${fmt.int(lane.markets)} coins paired to tokenized stocks and 3x long tokens. Only ${lane.active} traded in the last day, ${share.toFixed(1)}% of Elysium's ${fmt.usd(lane.montraVol)} in daily volume. That is the room Janus is built to fill.` }),
+      h('p', { class: 'lede', text: `Elysium has ${fmt.int(lane.markets)} coins paired to tokenized stocks and 3x long tokens. Only ${lane.active} traded in the last day, ${share.toFixed(1)}% of Elysium's ${fmt.usd(lane.montraVol)} in daily volume. That is the room Janus is built to fill.` }),
       h('a', { class: 'btn', href: 'explore.html?tab=lane' }, h('span', { text: 'See the stock and 3x markets' }), h('i', { class: 'arr', text: '→' })))));
 }
 

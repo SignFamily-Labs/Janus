@@ -47,7 +47,7 @@ function renderLane() {
     h('td', { class: 'n', text: fmt.usd(t.marketCapUsd) }), h('td', { class: 'n', text: fmt.usd(t.volume24hUsd) }),
     h('td', { class: 'n ' + changeClass(t.change24hPct), text: fmt.pct(t.change24hPct) }), h('td', { class: 'n', text: fmt.int(t.holders) }), h('td', {}, route(t.recipientKind))));
   $('#rows').replaceChildren(...(rows.length ? rows : [h('tr', {}, h('td', { colspan: '7', class: 'muted', text: 'No markets found.' }))]));
-  $('#lane-note').textContent = `Live from Montra. ${st.lane.active} of ${fmt.int(st.lane.markets)} stock and 3x markets traded in the last day. Rows link to Montra.`;
+  $('#lane-note').textContent = `Live from Elysium. ${st.lane.active} of ${fmt.int(st.lane.markets)} stock and 3x markets traded in the last day.`;
 }
 
 function show() {

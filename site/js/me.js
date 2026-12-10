@@ -28,11 +28,11 @@ async function render() {
     h('h2', { style: 'font-size:34px;margin-bottom:20px', text: 'Launched on Janus' }),
     mine.length ? table([['Coin'], ['Side'], ['Market cap', 1], ['24h volume', 1], ['Holders', 1]], mine.map((c) => h('tr', {}, coinCell(c), h('td', {}, sideBadge(c.side)), h('td', { class: 'n', text: fmt.usd(c.marketCapUsd) }), h('td', { class: 'n', text: fmt.usd(c.volume24hUsd) }), h('td', { class: 'n', text: fmt.int(c.holders) }))))
       : h('div', { class: 'empty' }, h('h3', { text: 'Nothing launched yet' }), h('p', { text: 'Pick a side and launch your first coin.' }), h('a', { class: 'btn primary', href: 'launch.html', text: 'Launch a coin' })),
-    mine.length ? h('p', { class: 'note', style: 'margin-top:14px', text: 'Fee claims happen on Montra. Open a coin and use Trade on Montra to claim your share of the creator fees.' }) : null,
+    mine.length ? h('p', { class: 'note', style: 'margin-top:14px', text: 'To claim your share of the creator fees, open a coin and press Trade now.' }) : null,
     h('h2', { style: 'font-size:34px;margin:64px 0 20px', text: 'Holdings' }),
     held.holdings.length ? table([['Coin'], ['Side'], ['Balance', 1], ['Value', 1], ['24h', 1]], held.holdings.map((x) => h('tr', {}, coinCell(x), h('td', {}, sideBadge(sideOf[x.address] ?? null)), h('td', { class: 'n', text: fmt.token(x.balance, 18, 2) }), h('td', { class: 'n', text: fmt.usd(x.valueUsd) }), h('td', { class: 'n ' + changeClass(x.change24hPct), text: fmt.pct(x.change24hPct) }))))
       : h('div', { class: 'empty' }, h('p', { style: 'margin:0', text: 'This wallet holds no Elysium launches.' })),
-    h('p', { class: 'note', style: 'margin-top:14px', text: 'Read from Montra for this address. Janus only reads your wallet address; it never asks to move funds here.' }),
+    h('p', { class: 'note', style: 'margin-top:14px', text: 'Read live from Elysium for this address. Janus only reads your wallet address; it never asks to move funds here.' }),
   );
 }
 $('#go')?.addEventListener('click', () => wallet.connect().catch(console.error));
