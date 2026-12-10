@@ -19,4 +19,16 @@ await build({
   outfile: 'site/trade.bundle.js',
   legalComments: 'none',
 });
-console.log('built site/launch.bundle.js and site/trade.bundle.js');
+// Solana preview (Meteora DBC + web3.js). Needs Node's Buffer in the browser.
+await build({
+  entryPoints: ['src/sol/launch-app.mjs'],
+  bundle: true,
+  format: 'esm',
+  minify: true,
+  target: 'es2022',
+  platform: 'browser',
+  define: { global: 'globalThis', 'process.env.NODE_ENV': '"production"' },
+  outfile: 'site/sol.bundle.js',
+  legalComments: 'none',
+});
+console.log('built site/launch.bundle.js, site/trade.bundle.js and site/sol.bundle.js');
