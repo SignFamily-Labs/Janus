@@ -79,7 +79,7 @@ async function onLaunch() {
     const image = await toDataUrl(st.image);
     const meta = buildMetadata({ name: $('name').value, symbol: $('symbol').value, description: $('desc').value, image: 'pending', side: st.side });
     const up = await fetch(st.cfg.upload, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image, meta }) });
-    if (!up.ok) throw new Error('The upload failed. Try again.');
+    if (!up.ok) throw new Error((await up.json().catch(() => null))?.error ?? 'The upload failed. Try again.');
     const { uri } = await up.json();
 
     log(`Building the launch. ${solWallet.name} will ask you to approve…`);
