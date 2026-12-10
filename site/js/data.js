@@ -14,6 +14,18 @@ async function cached(key, ttl, fn) {
   return v;
 }
 
+// Plain names for Montra's quote assets (codes like wSPYx mean nothing to most people).
+export const QUOTES = {
+  HYPE: { name: 'HYPE', group: 'HYPE' },
+  KNTQ: { name: 'Kinetiq', group: 'Tokens' }, MONTRA: { name: 'Montra', group: 'Tokens' },
+  EQTSLA: { name: 'Tesla', group: 'Stocks' }, EQSPCX: { name: 'SpaceX', group: 'Stocks' }, EQANT: { name: 'Anthropic', group: 'Stocks' },
+  wNVDAx: { name: 'Nvidia', group: 'Stocks' }, wSPYx: { name: 'S&P 500', group: 'Stocks' }, wQQQx: { name: 'Nasdaq 100', group: 'Stocks' },
+  'xyz:NVDA3L': { name: 'Nvidia 3x', group: '3x long' }, 'xyz:ANT3L': { name: 'Anthropic 3x', group: '3x long' },
+};
+export const GROUPS = ['HYPE', 'Stocks', '3x long', 'Tokens'];
+export const quoteName = (sym) => QUOTES[sym]?.name ?? String(sym ?? '').replace('xyz:', '');
+export const quoteGroup = (sym) => QUOTES[sym]?.group ?? 'Tokens';
+
 export const parseSide = (desc) => { const m = SIDE_RE.exec(desc ?? ''); return m ? m[1].toLowerCase() : null; };
 
 // Coins launched with our builder code. Side is read from the description line the launch page writes.
@@ -24,6 +36,13 @@ export function janusCoins() {
     return detail.filter(Boolean).map((d) => ({ ...d, side: parseSide(d.description) }))
       .sort((a, b) => (b.launchedAt ?? 0) - (a.launchedAt ?? 0));
   });
+}
+
+// The first coin launched on each side. It stays first, so it is pinned as that side's founder.
+export function founders(coins) {
+  const out = {};
+  for (const side of ['bull', 'bear']) out[side] = coins.filter((c) => c.side === side).sort((a, b) => (a.launchedAt ?? 0) - (b.launchedAt ?? 0))[0] ?? null;
+  return out;
 }
 
 export function totals(coins) {

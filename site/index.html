@@ -16,7 +16,7 @@
     <div class="wrap hero-body">
       <span class="kicker"><i>▲</i>Live on Elysium</span>
       <h1>Pick a <span class="b">side.</span></h1>
-      <p class="lede">Launch a coin in one transaction. Every coin joins the Bulls or the Bears, pairs to HYPE or a tokenized stock, and locks its liquidity for good.</p>
+      <p class="lede">Launch a coin in one transaction. Join the Bulls or the Bears, and pair it with HYPE or a real stock like Tesla or Nvidia.</p>
       <div class="hero-acts">
         <a class="btn lg" href="launch.html?side=bull"><span>▲ Launch a Bull</span><i class="arr">→</i></a>
         <a class="btn lg bear" href="launch.html?side=bear"><span>Launch a Bear ▼</span><i class="arr">→</i></a>
@@ -30,11 +30,11 @@
       <div><span>Coins launched today</span><b id="e-launches">…</b></div>
       <div><span>Traded in 24h</span><b id="e-vol">…</b></div>
       <div><span>Trades in 24h</span><b id="e-swaps">…</b></div>
-      <div><span>Janus coins</span><b id="e-janus">…</b></div>
+      <div><span>Paid in fees in 24h</span><b id="e-fees">…</b></div>
     </div>
     <hr class="dash">
     <div class="statement reveal">
-      <p>One launchpad where every coin <em>picks a side:</em> the Bulls or the Bears, paired to HYPE or a stock, with liquidity locked for good.</p>
+      <p>Every coin is a vote. <em>Pick a side,</em> fight for the seam, and share the fees with the people who hold you.</p>
       <div class="glyph" id="glyph"></div>
     </div>
   </section>
@@ -52,7 +52,11 @@
           <div class="seg" role="group" aria-label="Show"><button type="button" class="on" data-show="both">Both</button><button type="button" data-show="bull">Bulls</button><button type="button" data-show="bear">Bears</button></div>
         </div>
         <div class="panel-body">
-          <div class="pcell">
+          <div class="pcell" id="founders-cell">
+            <h4><span>The founders</span><span class="muted">The first coin on each side is pinned here for good.</span></h4>
+            <div class="founders" id="founders"></div>
+          </div>
+          <div class="pcell" id="tug-cell" hidden>
             <h4><span>Who holds the seam</span><a href="explore.html" style="text-decoration:none">See every coin →</a></h4>
             <div class="tug">
               <div class="tug-end bull"><span>▲ Bulls</span><b id="share-bull">50%</b></div>
@@ -75,8 +79,8 @@
       <div class="section-head"><div><p class="eyebrow">How it works</p><h2>One transaction. <em>Two faces.</em></h2></div></div>
       <div class="steps">
         <div class="step"><div class="n">01 / Side</div><h3>Choose a side</h3><p>Every coin joins the Bulls or the Bears, written on the coin for good. A Bear is a team, not a short.</p></div>
-        <div class="step"><div class="n">02 / Pair</div><h3>Pick a pair</h3><p>HYPE or any listed asset: tokenized stocks, 3x long tokens, KNTQ. Fees are paid in the asset you pick.</p></div>
-        <div class="step"><div class="n">03 / Fees</div><h3>Share the fees</h3><p>The creator side of every fee splits 60% to you, 30% to your holders and 10% to Janus. Fixed at launch.</p></div>
+        <div class="step"><div class="n">02 / Pair</div><h3>Pick a pair</h3><p>HYPE, Tesla, Nvidia, the S&amp;P 500, SpaceX, Anthropic or a 3x long. Your fees are paid in the asset you pick.</p></div>
+        <div class="step"><div class="n">03 / Fees</div><h3>Share the fees</h3><p>The creator side of every fee splits 60% to you, 30% to your holders and 10% to Janus. No owner, no mint, and the pool can never be pulled.</p></div>
       </div>
     </div>
   </section>

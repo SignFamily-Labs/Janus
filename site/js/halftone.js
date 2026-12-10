@@ -35,33 +35,59 @@ const loadImg = (src) => new Promise((ok, no) => { const i = new Image(); i.onlo
 const svgImg = (svg) => loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
 let coins = null;
 const getCoins = () => (coins ??= Promise.all([svgImg(monoCoin('bull')), svgImg(monoCoin('bear'))]));
-let photo;
-// Set <meta name="janus-hero" content="img/hero.jpg"> on a page to engrave a real image instead of the coins.
-const getPhoto = () => (photo ??= (() => { const m = document.querySelector('meta[name=janus-hero]'); return m ? loadImg(m.content).catch(() => null) : Promise.resolve(null); })());
+// Real art, set in site.json → "art": { "bull", "bear", "janus" } (paths under site/, empty = not yet).
+// bull + bear fill the hero, facing each other; janus fills page heads and the closing band.
+let artP;
+const getArt = () => (artP ??= fetch('site.json').then((r) => r.json()).then(async (cfg) => {
+  const a = cfg.art ?? {}, out = {};
+  await Promise.all(['bull', 'bear', 'janus'].map(async (k) => { if (a[k]) out[k] = await loadImg(a[k]).catch(() => null); }));
+  return out;
+}).catch(() => ({})));
+
+// Draw an image into a box, cover-fit, grayscale; mirror flips it horizontally.
+function cover(ctx, img, x, y, w, h, { mirror = false, alpha = 1, anchor = 0.5 } = {}) {
+  const s = Math.max(w / img.width, h / img.height), dw = img.width * s, dh = img.height * s;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  ctx.filter = 'grayscale(1) contrast(1.2)';
+  if (mirror) { ctx.translate(x + w, 0); ctx.scale(-1, 1); x = 0; }
+  ctx.drawImage(img, x + (w - dw) * anchor, y + (h - dh) / 2, dw, dh);
+  ctx.restore();
+}
 
 // Scene layouts. Each paints grayscale into ctx (w x h).
 async function paintScene(ctx, w, h, layout) {
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
-  // soft cloudy ground so the empty areas still print a little texture
-  for (const [x, y, r, a] of [[0.5, 0.15, 0.55, 0.22], [0.15, 0.85, 0.4, 0.16], [0.85, 0.8, 0.4, 0.16], [0.5, 0.6, 0.3, 0.1]]) {
-    const g = ctx.createRadialGradient(x * w, y * h, 0, x * w, y * h, r * Math.max(w, h));
-    g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  // a faint ground so the field is not dead flat, kept low so it never reads as TV static
+  const g = ctx.createRadialGradient(w / 2, h * 0.1, 0, w / 2, h * 0.1, Math.max(w, h) * 0.6);
+  g.addColorStop(0, 'rgba(255,255,255,.13)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+
+  const art = await getArt();
+  if (layout === 'pair' && art.bull && art.bear) {
+    const half = w < 700 ? w * 0.55 : w * 0.42;
+    cover(ctx, art.bull, 0, 0, half, h * 0.8, { anchor: 0 });
+    cover(ctx, art.bear, w - half, 0, half, h * 0.8, { anchor: 1 });
+    return;
   }
-  const pic = layout === 'pair' ? await getPhoto() : null;
-  if (pic) { const s = Math.max(w / pic.width, h / pic.height); ctx.filter = 'grayscale(1) contrast(1.15)'; ctx.drawImage(pic, (w - pic.width * s) / 2, (h - pic.height * s) / 2, pic.width * s, pic.height * s); ctx.filter = 'none'; return; }
+  if (art.janus && layout !== 'pair') {
+    if (layout === 'right') cover(ctx, art.janus, w * 0.5, 0, w * 0.5, h, { anchor: 1 });
+    else cover(ctx, art.janus, w * 0.2, 0, w * 0.6, h, { alpha: 0.9 });
+    return;
+  }
+
+  // Placeholder until art exists: two whole coins, never cropped into half-triangles.
   const [bull, bear] = await getCoins();
-  const put = (img, cx, cy, r, rot, a = 0.62) => { ctx.save(); ctx.globalAlpha = a; ctx.translate(cx, cy); ctx.rotate(rot); ctx.drawImage(img, -r, -r, r * 2, r * 2); ctx.restore(); };
-  const m = Math.min(w, h);
+  const put = (img, cx, cy, r, rot, a = 0.55) => { ctx.save(); ctx.globalAlpha = a; ctx.translate(cx, cy); ctx.rotate(rot); ctx.drawImage(img, -r, -r, r * 2, r * 2); ctx.restore(); };
   if (layout === 'pair') {
-    if (w < 700) { const r = w * 0.36; put(bull, w * 0.02, h * 0.07, r, -0.18, 0.5); put(bear, w * 0.98, h * 0.07, r, 0.18, 0.5); }
-    else { const r = Math.max(m * 0.36, w * 0.17); put(bull, w * 0.04, h * 0.2, r, -0.18); put(bear, w * 0.96, h * 0.2, r, 0.18); }
+    if (w < 700) { const r = w * 0.2; put(bull, w * 0.24, h * 0.13, r, -0.12, 0.45); put(bear, w * 0.76, h * 0.13, r, 0.12, 0.45); }
+    else { const r = Math.min(h * 0.24, w * 0.12); put(bull, w * 0.17, h * 0.3, r, -0.12); put(bear, w * 0.83, h * 0.3, r, 0.12); }
   } else if (layout === 'right') {
-    put(bull, w * 0.86, h * 0.5, Math.max(h * 0.75, 220), -0.25);
+    put(bull, w * 0.82, h * 0.5, Math.min(h * 0.42, 190), -0.12);
   } else if (layout === 'center') {
-    put(bull, w * 0.3, h * 0.5, h * 0.62, -0.3); put(bear, w * 0.7, h * 0.5, h * 0.62, 0.3);
+    const r = Math.min(h * 0.3, w * 0.13);
+    put(bull, w * 0.16, h * 0.5, r, -0.12, 0.45); put(bear, w * 0.84, h * 0.5, r, 0.12, 0.45);
   } else if (layout === 'strip') {
-    put(bull, w * 0.2, h * 0.75, h * 0.9, -0.2); put(bear, w * 0.8, h * 0.75, h * 0.9, 0.2);
+    put(bull, w * 0.12, h * 0.6, h * 0.45, -0.12, 0.4); put(bear, w * 0.88, h * 0.6, h * 0.45, 0.12, 0.4);
   }
 }
 

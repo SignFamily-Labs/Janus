@@ -5,7 +5,7 @@
   --blue:#1d22c4;--blue2:#151a9e;--blue3:#0f137a;--blue-soft:#d9d8ef;
   --cream:#f3eedb;--cream2:#ebe5cc;--cream3:#e0d8b9;
   --orange:#e4521f;--orange-b:#ff6a33;
-  --ink:var(--blue);--ink2:#3d41b8;--ink3:#7377b8;
+  --ink:var(--blue);--ink2:#3d41b8;--ink3:#4f53a8;--bear-ink:#b83f17;
   --line:rgba(29,34,196,.18);--line2:rgba(29,34,196,.32);
   --bull:var(--blue);--bear:var(--orange);
   --serif:"Instrument Serif","Times New Roman",Times,serif;
@@ -32,8 +32,8 @@ h3{font-size:26px;line-height:1.05}
 em{font-style:italic}
 .lede{font-size:clamp(17px,1.4vw,19px);color:var(--ink2);max-width:56ch}
 .muted{color:var(--ink3)}
-.bull-t{color:var(--bull)}.bear-t{color:var(--bear)}
-.up{color:var(--bull)}.down{color:var(--bear)}
+.bull-t{color:var(--bull)}.bear-t{color:var(--bear-ink)}
+.up{color:var(--bull)}.down{color:var(--bear-ink)}
 .dash{border:0;border-top:1.5px dashed var(--line2);margin:0}
 
 /* header: logo left, nav island centre, wallet right */
@@ -379,3 +379,53 @@ ul.plain b{color:var(--ink)}
 .btn .arr{font-style:normal}
 .panel-bar .logo{color:var(--blue)}.panel-bar nav a,.panel-head p{text-shadow:0 1px 6px var(--blue)}
 .hero h1,.hero .lede,.hero .kicker,.band h2{text-shadow:0 0 22px var(--blue),0 0 8px var(--blue),0 0 2px var(--blue)}
+
+/* --- review fixes --- */
+/* readable small text: nothing below 12px, small Bear text uses the deeper orange */
+th,.kv span,.pcard dt,.claim .claim-k,.badge{font-size:12px}
+.tile-fig span.down,.claim .claim-k,.claim.bear .go,.tug-end.bear span,.status.bad,.status.warn,.lstep>h3 i{color:var(--bear-ink)}
+.tug-end.bear b{color:var(--bear)}
+/* fee-route pills are not Bear marks */
+.pill.gold{border-color:var(--blue);color:var(--blue);background:var(--blue-soft)}
+/* wordmark */
+.brand{font:400 30px/1 var(--serif);letter-spacing:.01em}
+.brand svg{width:26px;height:26px}
+/* grouped pair picker */
+.pgroups{display:grid;gap:14px}
+.pgroup{display:grid;grid-template-columns:86px 1fr;gap:12px;align-items:start}
+.pgroup-k{font:12px var(--mono);color:var(--ink2);padding-top:9px}
+.chip small{font:11px var(--mono);opacity:.6;margin-left:7px}
+.chip[aria-pressed=true] small{opacity:.8}
+@media(max-width:560px){.pgroup{grid-template-columns:1fr;gap:6px}.pgroup-k{padding-top:0}}
+
+/* founders */
+.founders{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.founder{display:flex;flex-direction:column;gap:12px;padding:24px;text-decoration:none;border:1.5px solid var(--line2);border-radius:var(--r);min-height:210px;transition:background .2s,transform .2s}
+.founder:hover{transform:translateY(-2px)}
+.founder .badge{align-self:flex-start}
+.founder b{font:400 40px/1 var(--serif);letter-spacing:-.02em}
+.founder span{color:var(--ink2);font-size:15px}
+.founder .go{margin-top:auto;font:500 14px var(--mono);color:var(--blue)}
+.founder-coin{display:flex;gap:16px;align-items:center}
+.founder-coin span{display:block;font:12px var(--mono);margin-top:6px}
+.founder.bull:not(.empty){background:var(--blue);border-color:var(--blue);color:var(--cream)}
+.founder.bull:not(.empty) span,.founder.bull:not(.empty) .go{color:rgba(243,238,219,.85)}
+.founder.bull:not(.empty) .badge{background:var(--cream);color:var(--blue)}
+.founder.bear:not(.empty){background:var(--orange);border-color:var(--orange);color:var(--cream)}
+.founder.bear:not(.empty) span,.founder.bear:not(.empty) .go{color:rgba(255,255,255,.9)}
+.founder.bear:not(.empty) .badge{background:var(--cream);color:var(--orange)}
+.founder.empty{border-style:dashed;border-width:2px}
+.founder.empty.bear{border-color:var(--orange)}
+.founder.empty.bear .go{color:var(--bear-ink)}
+.founder.empty.bear:hover{background:rgba(228,82,31,.07)}
+.founder.empty.bull:hover{background:rgba(29,34,196,.05)}
+.tile-top .badge{margin-right:4px}
+@media(max-width:700px){.founders{grid-template-columns:1fr}}
+
+/* coin page side band */
+.sideband{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin:0 calc(50% - 50vw);padding:14px max(24px,calc(50vw - 620px));font:500 13px var(--mono);color:var(--cream)}
+.sideband.bull{background:var(--blue)}.sideband.bear{background:var(--orange)}
+.sideband b{background:var(--cream);padding:4px 9px;border-radius:2px;font-weight:500}
+.sideband.bull b{color:var(--blue)}.sideband.bear b{color:var(--bear-ink)}
+.sideband a{margin-left:auto;color:var(--cream);text-decoration:none;opacity:.9}
+.sideband a:hover{opacity:1;text-decoration:underline}

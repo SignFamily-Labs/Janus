@@ -1,5 +1,5 @@
 import { mountChrome, reveal, countUp, fmt, h, $, $$, avatar, changeClass, get, markSVG } from './common.js';
-import { janusCoins, totals, balance, stockLane } from './data.js';
+import { janusCoins, totals, balance, stockLane, quoteName, founders } from './data.js';
 import { ticker } from './ticker.js';
 import { halftone } from './halftone.js';
 
@@ -33,7 +33,7 @@ const n = (x) => fmt.int(Math.round(x));
 function row(c) {
   return h('a', { class: 'row', href: 'coin.html?a=' + c.address },
     avatar(c),
-    h('div', { class: 'nm' }, h('b', { text: c.symbol }), h('small', { text: c.name + ' · ' + c.quote.symbol.replace('xyz:', '') })),
+    h('div', { class: 'nm' }, h('b', { text: c.symbol }), h('small', { text: c.name + ' · ' + quoteName(c.quote.symbol) })),
     h('div', { class: 'fig' }, fmt.usd(c.marketCapUsd), h('small', { class: changeClass(c.change24hPct), text: c.change24hPct == null ? 'no trades' : fmt.pct(c.change24hPct) })),
   );
 }
@@ -49,7 +49,11 @@ function emptyCol(side) {
 async function janus() {
   const coins = await janusCoins();
   const t = totals(coins);
-  countUp($('#e-janus'), t.bull.count + t.bear.count, n);
+  const total = t.bull.count + t.bear.count;
+  $('#board-sub').textContent += ` · ${total} Janus ${total === 1 ? 'coin' : 'coins'}`;
+  const f = founders(coins);
+  $('#founders').replaceChildren(...['bull', 'bear'].map((side) => founderCard(side, f[side])));
+  $('#tug-cell').hidden = !(t.bull.count && t.bear.count);
   const b = balance(t), lone = (t.bull.count === 0) !== (t.bear.count === 0);
   const pb = lone ? (t.bull.count ? 100 : 0) : Math.round(b.share * 100);
   requestAnimationFrame(() => { $('#bar-b').style.flexBasis = pb + '%'; $('#bar-r').style.flexBasis = 100 - pb + '%'; $('#bar-m').style.left = pb + '%'; });
@@ -64,11 +68,25 @@ async function janus() {
   }
 }
 
+function founderCard(side, c) {
+  const bull = side === 'bull', title = bull ? 'Founder of the Bulls' : 'Founder of the Bears';
+  if (!c) return h('a', { class: 'founder empty ' + side, href: 'launch.html?side=' + side },
+    h('span', { class: 'badge ' + side, text: (bull ? '▲ ' : '▼ ') + title }),
+    h('b', { text: bull ? 'The Bulls’ seat is empty.' : 'The Bears’ seat is empty.' }),
+    h('span', { text: `The first ${bull ? 'Bull' : 'Bear'} launched on Janus is pinned here as its founder, for good.` }),
+    h('span', { class: 'go', text: 'Claim the seat →' }));
+  return h('a', { class: 'founder ' + side, href: 'coin.html?a=' + c.address },
+    h('span', { class: 'badge ' + side, text: (bull ? '▲ ' : '▼ ') + title }),
+    h('div', { class: 'founder-coin' }, avatar(c, 56), h('div', {}, h('b', { text: '$' + c.symbol }), h('span', { text: c.name + ' · launched ' + fmt.ago(c.launchedAt) }))),
+    h('span', { class: 'go', text: 'Open coin →' }));
+}
+
 async function elysium() {
   const s = await get('/api/stats');
   countUp($('#e-launches'), s.launched24h, n);
   countUp($('#e-vol'), s.volume24hUsd, fmt.usd);
   countUp($('#e-swaps'), s.swaps24h, n);
+  countUp($('#e-fees'), s.fees24hUsd, fmt.usd);
 }
 
 async function openGround() {
@@ -83,6 +101,6 @@ async function openGround() {
       h('a', { class: 'btn', href: 'explore.html?tab=lane' }, h('span', { text: 'See the stock and 3x markets' }), h('i', { class: 'arr', text: '→' })))));
 }
 
-janus().catch((e) => { console.error(e); $('#bar-caption').textContent = 'Live data is unavailable right now.'; });
+janus().catch((e) => { console.error(e); $('#founders').replaceChildren(h('p', { class: 'note', text: 'Live data is unavailable right now.' })); });
 elysium().catch((e) => { console.error(e); $('.stats4').remove(); });
 openGround().catch((e) => { console.error(e); $('#open-ground').remove(); });

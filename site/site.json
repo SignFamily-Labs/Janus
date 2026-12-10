@@ -3,5 +3,10 @@
   "builderCode": "janus",
   "chainId": 99901,
   "rpc": "https://rpc.montramarkets.xyz",
-  "api": "https://api.montramarkets.xyz"
+  "api": "https://api.montramarkets.xyz",
+  "art": {
+    "bull": "",
+    "bear": "",
+    "janus": ""
+  }
 }

@@ -1,5 +1,5 @@
 import { mountChrome, get, fmt, h, $, avatar, sideBadge, changeClass, MONTRA } from './common.js';
-import { parseSide } from './data.js';
+import { parseSide, quoteName, janusCoins, founders } from './data.js';
 
 mountChrome('explore.html');
 const addr = (new URLSearchParams(location.search).get('a') ?? '').toLowerCase();
@@ -75,13 +75,16 @@ async function main() {
   const paintRange = () => rangeBar.replaceChildren(...Object.keys(ranges).map((k) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(range.cur === k), text: k, onclick: () => { range.cur = k; paintRange(); load(); } })));
   paintRange(); load();
 
-  const tradeRows = trades.trades.map((t) => h('tr', {}, h('td', { class: t.isBuy ? 'up' : 'down', text: t.isBuy ? 'Buy' : 'Sell' }), h('td', { class: 'n', text: fmt.token(t.quoteAmount, dec) + ' ' + d.quote.symbol.replace('xyz:', '') }), h('td', { class: 'n', text: fmt.token(t.tokenAmount, 18, 2) }), h('td', { text: fmt.short(t.sender) }), h('td', { class: 'n', text: fmt.ago(t.t) })));
+  const tradeRows = trades.trades.map((t) => h('tr', {}, h('td', { class: t.isBuy ? 'up' : 'down', text: t.isBuy ? 'Buy' : 'Sell' }), h('td', { class: 'n', text: fmt.token(t.quoteAmount, dec) + ' ' + quoteName(d.quote.symbol) }), h('td', { class: 'n', text: fmt.token(t.tokenAmount, 18, 2) }), h('td', { text: fmt.short(t.sender) }), h('td', { class: 'n', text: fmt.ago(t.t) })));
   const holderRows = holders.holders.map((x, i) => h('tr', {}, h('td', { class: 'muted', text: String(i + 1) }), h('td', { class: 'addr', text: fmt.short(x.address) + (x.isCreator ? ' · creator' : '') }), h('td', { class: 'n', text: x.pct.toFixed(2) + '%' })));
   const grad = d.graduation?.progressBps ?? 0;
 
+  const firsts = side ? founders(await janusCoins().catch(() => [])) : {};
+  const isFounder = side && firsts[side]?.address === addr;
   app.replaceChildren(
+    side ? h('div', { class: 'sideband ' + side }, h('span', { text: side === 'bull' ? '▲ This coin fights for the Bulls' : '▼ This coin fights for the Bears' }), isFounder ? h('b', { text: side === 'bull' ? 'Founder of the Bulls' : 'Founder of the Bears' }) : null, h('a', { href: 'launch.html?side=' + side, text: 'Launch for this side →' })) : document.createTextNode(''),
     h('div', { class: 'coinhead', 'data-side': side ?? 'none' }, avatar(d, 76),
-      h('div', {}, h('h1', { text: d.name }), h('div', { class: 'meta' }, h('span', { class: 'mono', text: '$' + d.symbol }), sideBadge(side), h('span', { class: 'pill', text: 'Paired with ' + d.quote.symbol.replace('xyz:', '') }), h('span', { class: 'muted', style: 'font-size:13px', text: 'Launched ' + fmt.ago(d.launchedAt) }))),
+      h('div', {}, h('h1', { text: d.name }), h('div', { class: 'meta' }, h('span', { class: 'mono', text: '$' + d.symbol }), sideBadge(side), h('span', { class: 'pill', text: 'Paired with ' + quoteName(d.quote.symbol) }), h('span', { class: 'muted', style: 'font-size:13px', text: 'Launched ' + fmt.ago(d.launchedAt) }))),
       h('div', { class: 'cta' }, h('a', { class: 'btn primary', href: `${MONTRA}/token/${addr}`, target: '_blank', rel: 'noopener noreferrer', text: 'Trade on Montra ↗' }))),
     h('div', { class: 'cgrid' },
       h('div', { class: 'stack' },

@@ -3,6 +3,7 @@ import factoryAbi from '../abi/LaunchFactory.json' with { type: 'json' };
 import { buildSplit, pickRow, tiersFor, buildParams, valueFor, builderSuffix, ZERO } from './launch-lib.mjs';
 import { mountChrome, wallet, h, sideBadge, fmt } from '../site/js/common.js';
 import { coinFace } from '../site/js/coin-mark.js';
+import { quoteName, quoteGroup, GROUPS } from '../site/js/data.js';
 
 mountChrome('launch.html');
 const $ = (id) => document.getElementById(id);
@@ -14,10 +15,10 @@ const MONTRA = 'https://montramarkets.xyz';
 const log = (msg, cls = '') => { const p = $('status'); p.textContent = msg; p.className = 'status ' + cls; };
 const fail = (e) => { console.error(e); log(String(e?.shortMessage ?? e?.message ?? e), 'bad'); };
 const winLabel = (s) => (s === 0 ? 'None' : s >= 60 ? s / 60 + ' min' : s + ' s');
-const kind = (q) => (q.native ? 'HYPE' : /3L$/.test(q.symbol) ? '3x long' : /^(EQ|w.*x$)/.test(q.symbol) ? 'Stocks' : 'Tokens');
+const kind = (q) => quoteGroup(q.symbol);
 
 function chips(box, items, isOn, onPick) {
-  box.replaceChildren(...items.map((it) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(isOn(it)), text: it.label, onclick: () => onPick(it) })));
+  box.replaceChildren(...items.map((it) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(isOn(it)), title: it.title ?? null, onclick: () => onPick(it) }, it.label, it.code ? h('small', { text: it.code }) : null)));
 }
 
 async function boot() {
@@ -42,9 +43,14 @@ async function boot() {
 
 function renderPickers() {
   const quotes = st.cfg.quotes.filter((q) => q.enabled);
-  const order = ['HYPE', 'Tokens', 'Stocks', '3x long'];
-  const sorted = [...quotes].sort((a, b) => order.indexOf(kind(a)) - order.indexOf(kind(b)));
-  chips($('pairs'), sorted.map((q) => ({ q, label: q.symbol.replace('xyz:', '') })), (it) => it.q.address === st.quote.address, (it) => { st.quote = it.q; const t = tiersFor(st.cfg.configs, it.q.address); if (!t.fees.includes(st.fee)) st.fee = t.fees[0]; if (!t.windows.includes(st.win)) st.win = 0; refresh(); });
+  const pick = (it) => { st.quote = it.q; const t = tiersFor(st.cfg.configs, it.q.address); if (!t.fees.includes(st.fee)) st.fee = t.fees[0]; if (!t.windows.includes(st.win)) st.win = 0; refresh(); };
+  $('pairs').replaceChildren(...GROUPS.map((g) => {
+    const list = quotes.filter((q) => quoteGroup(q.symbol) === g);
+    if (!list.length) return null;
+    const box = h('div', { class: 'chips' });
+    chips(box, list.map((q) => ({ q, label: quoteName(q.symbol), code: q.symbol === 'HYPE' ? null : q.symbol.replace('xyz:', ''), title: q.symbol })), (it) => it.q.address === st.quote.address, pick);
+    return h('div', { class: 'pgroup' }, h('span', { class: 'pgroup-k', text: g }), box);
+  }).filter(Boolean));
   const t = tiersFor(st.cfg.configs, st.quote.address);
   chips($('fees'), t.fees.map((f) => ({ f, label: f / 10000 + '%' })), (it) => it.f === st.fee, (it) => { st.fee = it.f; refresh(); });
   chips($('windows'), t.windows.map((s) => ({ s, label: winLabel(s) })), (it) => it.s === st.win, (it) => { st.win = it.s; refresh(); });
@@ -65,9 +71,9 @@ function refresh() {
   $('pv-name').textContent = nm || 'Your coin'; $('pv-sym').textContent = '$' + (sy || 'SYMBOL');
   $('pv-side').replaceChildren(sideBadge(st.side));
   if (st.side && $('pcard').dataset.side !== st.side) { $('pcard').dataset.side = st.side; $('pface').replaceChildren(coinFace(st.side)); }
-  $('pv-pair').textContent = q.symbol.replace('xyz:', '');
+  $('pv-pair').textContent = quoteName(q.symbol);
   $('pv-fee').textContent = st.fee / 10000 + '%'; $('pv-share').textContent = cs ? (cs * 0.6).toFixed(2) + '% of volume' : 'n/a';
-  $('pv-buy').textContent = $('buy').value.trim() ? $('buy').value.trim() + ' ' + q.symbol.replace('xyz:', '') : 'None';
+  $('pv-buy').textContent = $('buy').value.trim() ? $('buy').value.trim() + ' ' + quoteName(q.symbol) : 'None';
   for (const id of ['pv-av', 'drop-av']) { const a = $(id); a.replaceChildren(); if (st.imgUrl) a.append(h('img', { src: st.imgUrl, alt: '' })); else a.textContent = id === 'pv-av' ? (sy || '?').slice(0, 2) : '+'; }
   const need = [];
   if (!st.side) need.push('pick a side');
