@@ -7,7 +7,7 @@ const here = dirname(fileURLToPath(import.meta.url)), out = join(here, '..', 'en
 mkdirSync(out, { recursive: true });
 // marks.js (ES module) -> a classic script the page can load from file://
 const src = (f) => readFileSync(join(here, '..', '..', 'site', 'js', f), 'utf8').replace(/^export /gm, '').replace(/^import .*$/gm, '');
-writeFileSync(join(here, 'marks.classic.js'), `var { BULL, BEAR, cnv, layer, relief, light, engrave } = (() => {\n${src('marks.js')}\n${src('engrave-core.js')}\nreturn { BULL, BEAR, cnv, layer, relief, light, engrave };\n})();\n`);
+writeFileSync(join(here, 'marks.classic.js'), `var { BULL, BEAR, cnv, layer, relief, light, engrave, janusCoin, svg } = (() => {\n${src('marks.js')}\n${src('engrave-core.js')}\nreturn { BULL, BEAR, cnv, layer, relief, light, engrave, janusCoin, svg };\n})();\n`);
 if (process.env.LAB) for (const f of ['page.html', 'engine.js', 'marks.classic.js']) writeFileSync(join(here, '..', '..', 'site', 'lab', f), readFileSync(join(here, f)));
 const CH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const jobs = { bull: [2048, 2048], bear: [2048, 2048], janus: [2048, 2048], pfp: [800, 800], banner: [3000, 1000] };

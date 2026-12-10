@@ -134,12 +134,17 @@ async function banner(ctx, W, Hh) {
   const x0 = 750 * k - (w1 + w2) / 2;
   ctx.textAlign = 'left'; ctx.font = `${132 * k}px "Instrument Serif"`; ctx.fillText('Pick a ', x0, 262 * k);
   ctx.font = `italic ${132 * k}px "Instrument Serif"`; ctx.fillText('side.', x0 + w1, 262 * k);
-  ctx.font = `${34 * k}px "Instrument Serif"`; ctx.textAlign = 'center'; ctx.letterSpacing = `${3 * k}px`; ctx.fillText('JANUS', 750 * k + 24 * k, 150 * k);
+  // wordmark: logo + gap + JANUS laid out as one centred group
+  ctx.font = `${34 * k}px "Instrument Serif"`; ctx.letterSpacing = `${3 * k}px`; ctx.textAlign = 'left';
+  const word = ctx.measureText('JANUS').width - 3 * k, logoS = 40 * k, gapW = 14 * k, gx = 750 * k - (logoS + gapW + word) / 2;
+  ctx.shadowBlur = 0;
+  ctx.fillText('JANUS', gx + logoS + gapW, 162 * k);
+  ctx.shadowBlur = 30 * k; ctx.textAlign = 'center';
   ctx.font = `500 ${15 * k}px "JetBrains Mono"`; ctx.letterSpacing = `${2.2 * k}px`; ctx.fillText('BULL  OR  BEAR  ·  LIVE ON ELYSIUM', 750 * k, 318 * k);
   ctx.restore();
-  // little split coin beside the wordmark
-  const m = cnv(400, 400); coin(m.getContext('2d'), 400, 'janus');
-  ctx.drawImage(m, 750 * k - 62 * k, 128 * k, 44 * k, 44 * k);
+  // the flat split coin (same as the site logo; engraving turns to mush this small)
+  const logo = await new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg(janusCoin(), 400)); });
+  ctx.drawImage(logo, gx, 162 * k - 34 * k * 0.36 - logoS / 2 - 2 * k, logoS, logoS);
   // dashed baseline rule
   ctx.save(); ctx.strokeStyle = 'rgba(243,238,219,.3)'; ctx.setLineDash([6 * k, 6 * k]); ctx.lineWidth = 1.5 * k; ctx.beginPath(); ctx.moveTo(0, 470 * k); ctx.lineTo(W, 470 * k); ctx.stroke(); ctx.restore();
 }
