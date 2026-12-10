@@ -121,6 +121,10 @@ async function launch() {
     $('launch').disabled = true; $('success').replaceChildren();
     const row = st.row, q = st.quote;
     const buy = $('buy').value.trim() ? parseUnits($('buy').value.trim(), q.decimals) : 0n;
+    // Confirm the signing account now (the visitor pressed Launch), not on page load.
+    const live = await wallet.connect();
+    if (!live) throw new Error('No account was shared by the wallet.');
+    if (live !== st.account) setAccount(live, true);
     const split = buildSplit({ treasury: st.site.treasury, creator: st.account });
     await ensureChain();
     log('Uploading image and details…');

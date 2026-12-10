@@ -69,34 +69,38 @@ export function sideBadge(side) {
 const MARK = `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 2a14 14 0 0 0 0 28z" fill="currentColor"/></svg>`;
 export const markSVG = () => { const t = document.createElement('template'); t.innerHTML = MARK; return t.content.firstChild; };
 
-// Wallet. Janus never touches the wallet until the visitor clicks Connect; after that it remembers
-// the choice (localStorage) and reconnects silently until they click their address to disconnect.
+// Wallet. Janus never touches the wallet until the visitor clicks Connect. After that it remembers the
+// connected address (localStorage) and shows it on every page WITHOUT asking the wallet again: some
+// wallets, or browsers with two wallet extensions, open a pop-up for any account check. The wallet is
+// only asked again when the visitor connects or signs something.
 const KEY = 'janus:wallet';
+const isAddr = (a) => /^0x[0-9a-fA-F]{40}$/.test(a ?? '');
 export const wallet = {
   account: null,
   listening: false,
   emit() { window.dispatchEvent(new Event('janus:wallet')); },
+  remember(a) { this.account = isAddr(a) ? a.toLowerCase() : null; if (this.account) localStorage.setItem(KEY, this.account); else localStorage.removeItem(KEY); },
   listen() {
+    // Subscribing to events never opens a wallet prompt.
     if (this.listening || !window.ethereum?.on) return;
     this.listening = true;
-    window.ethereum.on('accountsChanged', (a) => { this.account = a[0] ?? null; if (!this.account) localStorage.removeItem(KEY); this.paint(); this.emit(); });
+    window.ethereum.on('accountsChanged', (a) => { this.remember(a[0]); this.paint(); this.emit(); });
   },
-  async init() {
+  init() {
+    const saved = localStorage.getItem(KEY);
+    this.account = window.ethereum && isAddr(saved) ? saved : null;
+    if (!this.account && saved) localStorage.removeItem(KEY);
     this.paint();
-    if (!window.ethereum || localStorage.getItem(KEY) !== '1') return;
-    try { const a = await window.ethereum.request({ method: 'eth_accounts' }); this.account = a[0] ?? null; } catch {}
-    if (!this.account) localStorage.removeItem(KEY);
-    this.listen(); this.paint(); this.emit();
+    if (this.account) { this.listen(); this.emit(); }
   },
   async connect() {
     if (!window.ethereum) throw new Error('No wallet found. Install an EVM wallet such as MetaMask.');
     const a = await window.ethereum.request({ method: 'eth_requestAccounts' });
-    this.account = a[0] ?? null;
-    if (this.account) localStorage.setItem(KEY, '1');
+    this.remember(a[0]);
     this.listen(); this.paint(); this.emit();
     return this.account;
   },
-  disconnect() { localStorage.removeItem(KEY); this.account = null; this.paint(); this.emit(); },
+  disconnect() { this.remember(null); this.paint(); this.emit(); },
   toggle() { return this.account ? this.disconnect() : this.connect().catch((e) => { console.error(e); if (/No wallet/.test(e.message)) alert(e.message); }); },
   paint() {
     const b = $('#connect'); if (!b) return;
