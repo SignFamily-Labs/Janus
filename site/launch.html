@@ -23,8 +23,8 @@
     <form onsubmit="return false">
       <div class="lstep"><h3><i>i</i> Choose your side</h3>
         <div class="sides">
-          <button type="button" class="sidecard bull" id="side-bull" aria-pressed="false"><span class="badge bull">▲ Bull</span><b>Long the future</b><span>Optimists and builders.</span></button>
-          <button type="button" class="sidecard bear" id="side-bear" aria-pressed="false"><span class="badge bear">▼ Bear</span><b>Fade the crowd</b><span>Skeptics and contrarians. A team, not a short, until Side Treasuries arrive.</span></button>
+          <button type="button" class="sidecard bull" id="side-bull" aria-pressed="false"><span class="badge bull">▲ Bull</span><b>Long the future</b><span>Optimists and builders. Fits SOL, USDC and stock pairs.</span><span class="face" data-face="bull"></span></button>
+          <button type="button" class="sidecard bear" id="side-bear" aria-pressed="false"><span class="badge bear">▼ Bear</span><b>Fade the crowd</b><span>Skeptics and contrarians. A team, not a short, until Side Treasuries arrive.</span><span class="face" data-face="bear"></span></button>
         </div>
       </div>
       <div class="lstep"><h3><i>ii</i> The coin</h3>
@@ -32,11 +32,18 @@
           <div class="fields two"><label>Name<input id="name" name="name" maxlength="32" autocomplete="off" placeholder="Janus Bull Coin"></label><label>Symbol<input id="symbol" name="symbol" maxlength="11" autocomplete="off" spellcheck="false" placeholder="JBULL"></label></div>
           <label>Description<textarea id="desc" name="desc" rows="3" maxlength="440" placeholder="What is it? Why does it exist?"></textarea></label>
           <label class="drop" for="image"><span class="av" id="drop-av">+</span><span><b style="color:var(--ink)">Add an image</b><br><span class="muted fs-14">PNG, JPEG, WebP or GIF, 2 MB max. Fixed at launch.</span></span><input type="file" id="image" name="image" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label>
+          <fieldset class="socials"><legend>Links <span class="muted">optional · shown on the coin page and wherever it’s listed</span></legend>
+            <label class="socf"><span class="soc-name">X (Twitter)</span><span class="soc"><span class="soc-i twitter" data-icon="twitter"></span><input id="soc-twitter" name="soc-twitter" autocomplete="off" spellcheck="false" placeholder="@handle or x.com/…"></span></label>
+            <label class="socf"><span class="soc-name">Telegram</span><span class="soc"><span class="soc-i telegram" data-icon="telegram"></span><input id="soc-telegram" name="soc-telegram" autocomplete="off" spellcheck="false" placeholder="t.me/group or @group"></span></label>
+            <label class="socf"><span class="soc-name">Website</span><span class="soc"><span class="soc-i website" data-icon="website"></span><input id="soc-website" name="soc-website" autocomplete="off" spellcheck="false" inputmode="url" placeholder="yourcoin.xyz"></span></label>
+            <label class="socf"><span class="soc-name">Discord</span><span class="soc"><span class="soc-i discord" data-icon="discord"></span><input id="soc-discord" name="soc-discord" autocomplete="off" spellcheck="false" placeholder="discord.gg/invite"></span></label>
+            <p class="note" id="socnote" style="margin:0"></p>
+          </fieldset>
         </div>
       </div>
       <div class="lstep"><h3><i>iii</i> The market</h3>
         <div class="fields">
-          <div><div class="note" style="margin-bottom:10px">Paired with. Fees are paid in this asset.</div><div class="chips" id="pairs"></div><p class="note" id="pairnote" style="margin:10px 0 0"></p></div>
+          <div><div class="note" style="margin-bottom:10px">Paired with. Fees are paid in this asset.</div><div class="pgroups" id="pairs"></div><p class="note" id="pairnote" style="margin:10px 0 0"></p></div>
         </div>
       </div>
       <div class="lstep"><h3><i>iv</i> Where the fees go</h3>
@@ -52,7 +59,16 @@
         <div id="success"></div>
       </div>
     </form>
-    <aside><div class="pcard"><p class="eyebrow">Janus coins on devnet</p><div id="list"><p class="note">Loading…</p></div></div></aside>
+    <aside class="preview"><p class="eyebrow">Preview</p>
+      <div class="pcard" id="pcard"><span class="pface" id="pface"></span>
+        <div class="top2"><span class="av" id="pv-av">?</span><div><h3 id="pv-name">Your coin</h3><div class="mono muted" id="pv-sym">$SYMBOL</div></div></div>
+        <div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap"><span id="pv-side"></span><span class="pill" id="pv-pair">SOL</span></div>
+        <div class="pv-links" id="pv-links"></div>
+        <dl><div><dt>Trading fee</dt><dd id="pv-fee">1%</dd></div><div><dt>Your fee share</dt><dd id="pv-share">0.48% of volume</dd></div><div><dt>Graduates at</dt><dd id="pv-grad">…</dd></div><div><dt>Liquidity</dt><dd>Locked after graduation</dd></div></dl>
+      </div>
+      <p class="note" style="margin-top:14px">This is how your coin will look on the board.</p>
+      <div class="pcard" style="margin-top:22px;border-color:var(--line2)"><p class="eyebrow" id="list-k">Latest Janus coins</p><div id="list"><p class="note">Loading…</p></div></div>
+    </aside>
   </div>
 </main>
 <script type="module" src="app/launch.js?v=1"></script>

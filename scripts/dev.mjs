@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { prepareUpload, MAX_BODY } from '../src/sol/upload-lib.mjs';
+import { buildMarket, getJson } from '../src/sol/market-lib.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'site');
 const API = 'https://api.montramarkets.xyz';
@@ -39,11 +40,14 @@ async function solUpload(req, res) {
   res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ uri: `${base}/dev-uploads/${id}.json` }));
 }
 
+let market = null; // same one-minute cache as Vercel's edge
+
 http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
     if (url.pathname.startsWith('/montra-api/')) return await proxy(req, res, url.pathname.slice('/montra-api'.length));
     if (url.pathname === '/api/sol/upload') return await solUpload(req, res);
+    if (url.pathname === '/api/sol/market') { const now = Date.now(); if (!market || now - market.at > 60_000) market = { at: now, body: JSON.stringify(await buildMarket(getJson)) }; res.writeHead(200, { 'content-type': 'application/json' }).end(market.body); return; }
     let p = decodeURIComponent(url.pathname);
     if (p.endsWith('/')) p += 'index.html';
     if (!path.extname(p)) p += '.html'; // clean links: /launch serves launch.html, as on Vercel

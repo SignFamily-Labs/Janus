@@ -1,10 +1,14 @@
-// Janus on Solana: launch page (devnet preview). Bundled to site/sol.bundle.js.
+// Janus on Solana: the launch page. Bundled to site/app/launch.js.
 import { page } from './page.mjs';
 import { Connection, Keypair, PublicKey } from '@solana/web3.js';
 import { NATIVE_MINT } from '@solana/spl-token';
 import { DynamicBondingCurveClient, deriveDbcPoolAddress } from '@meteora-ag/dynamic-bonding-curve-sdk';
 import { h } from '../../site/js/common.js';
-import { buildMetadata, quoteFor, SIDE_LABEL, solRefusal } from './sol-lib.mjs';
+import { coinFace } from '../../site/js/coin-mark.js';
+import { SOCIAL_ICONS } from '../../site/js/social-icons.js';
+import { cleanSocial } from '../launch-lib.mjs';
+import xs from './xstocks.json' with { type: 'json' };
+import { buildMetadata, quoteFor, SIDE_LABEL, solRefusal, dbcFeeShares } from './sol-lib.mjs';
 import { janusCoins, coinHref, sideBadge, fmtPct } from './board.mjs';
 import { solWallet } from './wallet.mjs';
 import { solConnect } from './header.mjs';
@@ -23,23 +27,64 @@ async function init() {
   st.client = new DynamicBondingCurveClient(st.conn, 'confirmed');
   $('netflag').textContent = st.cfg.net === 'devnet' ? 'Solana devnet preview' : 'Solana';
   for (const s of ['bull', 'bear']) $('side-' + s).addEventListener('click', () => { st.side = s; refresh(); });
-  for (const id of ['name', 'symbol', 'desc', 'risk']) $(id).addEventListener('input', refresh);
+  for (const f of document.querySelectorAll('.sidecard .face')) f.append(coinFace(f.dataset.face));
+  for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = SOCIAL_ICONS[el.dataset.icon] ?? '';
+  for (const id of ['name', 'symbol', 'desc', 'risk', ...SOCIALS.map((k) => 'soc-' + k)]) $(id).addEventListener('input', refresh);
   $('image').addEventListener('change', (e) => { st.image = e.target.files[0] ?? null; refresh(); });
   $('launch').addEventListener('click', onLaunch);
-  const pairs = Object.keys(st.cfg.configs).map((k) => quoteFor(st.cfg.net, k)).filter(Boolean);
-  $('pairs').replaceChildren(...pairs.map((q) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(q.key === st.pair), text: q.name, onclick: () => { st.pair = q.key; refresh(); } })));
-  $('pairnote').textContent = st.cfg.net === 'devnet' ? 'Devnet has SOL only. USDC and stocks (TSLAx, NVDAx, SPYx) come with mainnet.' : '';
+  renderPairs();
+  const sh = dbcFeeShares(), fee = (st.cfg.feeBps ?? 100) / 100;
+  $('pv-fee').textContent = fee + '%';
+  $('pv-share').textContent = +(fee * 0.8 * sh.creatorPct / 100).toFixed(3) + '% of volume';
+  $('list-k').textContent = st.cfg.net === 'devnet' ? 'Latest Janus coins on devnet' : 'Latest Janus coins';
+  st.client.state.getPoolConfig(new PublicKey(st.cfg.configs.SOL)).then((c) => { $('pv-grad').textContent = '≈ ' + Math.round(Number(c.migrationQuoteThreshold) / 1e9) + ' SOL raised'; }).catch(() => { $('pv-grad').textContent = 'When the curve fills'; });
   window.addEventListener('janus:solwallet', refresh);
   await solWallet.restore();
   refresh();
   loadList();
 }
 
+// Pairs: SOL and USDC, then every xStock Meteora allows, most traded first. A pair is live once it has a config.
+const STOCKS = xs.stocks.slice(0, 24).map(([sym, name]) => ({ key: sym, name: name.replace(/ (Inc|Corp|Corporation)\.?$/, '') }));
+function renderPairs() {
+  const live = (k) => !!st.cfg.configs[k];
+  const chip = (key, label, code) => h('button', { type: 'button', class: 'chip', 'data-key': key, disabled: !live(key) || null, title: live(key) ? null : 'Opens with the mainnet launch', 'aria-pressed': String(key === st.pair), onclick: () => { st.pair = key; refresh(); } }, label, code ? h('small', { text: code }) : null);
+  const group = (k, items) => h('div', { class: 'pgroup' }, h('span', { class: 'pgroup-k', text: k }), h('div', { class: 'chips' }, ...items));
+  $('pairs').replaceChildren(
+    group('Crypto', [chip('SOL', 'SOL'), chip('USDC', 'USDC')]),
+    group('Stocks', [...STOCKS.map((s) => chip(s.key, s.name, s.key)), h('span', { class: 'chip ghost', text: `+${xs.stocks.length - STOCKS.length} more xStocks` })]));
+  $('pairnote').textContent = st.cfg.net === 'devnet'
+    ? `Devnet pairs with SOL only. At mainnet: SOL, USDC and xStocks. Meteora accepts all ${xs.stocks.length} xStocks, so more open on request.`
+    : 'Stock pairs follow US market hours on their own markets, and the issuer can pause a stock token.';
+}
+
+const SOCIALS = ['twitter', 'telegram', 'website', 'discord'];
+const SOC_LABEL = { twitter: 'X', telegram: 'Telegram', website: 'Website', discord: 'Discord' };
+function readSocials() {
+  const links = {}, bad = [];
+  for (const k of SOCIALS) {
+    const el = $('soc-' + k);
+    try { links[k] = cleanSocial(k, el.value); el.removeAttribute('aria-invalid'); el.title = ''; }
+    catch (e) { links[k] = ''; bad.push(e.message); el.setAttribute('aria-invalid', 'true'); el.title = e.message; }
+  }
+  return { links, bad };
+}
+
+let imgUrl = null, imgFor = null;
 function refresh() {
   for (const s of ['bull', 'bear']) $('side-' + s).setAttribute('aria-pressed', String(st.side === s));
-  for (const b of $('pairs').children) b.setAttribute('aria-pressed', String(b.textContent === quoteFor(st.cfg.net, st.pair)?.name));
-  const av = $('drop-av');
-  if (st.image) { const u = URL.createObjectURL(st.image); av.replaceChildren(h('img', { src: u, alt: '' })); } else av.textContent = '+';
+  for (const b of $('pairs').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.key === st.pair));
+  if (st.image !== imgFor) { if (imgUrl) URL.revokeObjectURL(imgUrl); imgUrl = st.image ? URL.createObjectURL(st.image) : null; imgFor = st.image; }
+  const nm = $('name').value.trim(), sy = $('symbol').value.trim().replace(/^\$/, '').toUpperCase();
+  for (const id of ['pv-av', 'drop-av']) { const a = $(id); a.replaceChildren(); if (imgUrl) a.append(h('img', { src: imgUrl, alt: '' })); else a.textContent = id === 'pv-av' ? (sy || '?').slice(0, 2) : '+'; }
+  $('pv-name').textContent = nm || 'Your coin'; $('pv-sym').textContent = '$' + (sy || 'SYMBOL');
+  $('pv-side').replaceChildren(st.side ? sideBadge(st.side) : '');
+  if (st.side && $('pcard').dataset.side !== st.side) { $('pcard').dataset.side = st.side; $('pface').replaceChildren(coinFace(st.side)); }
+  $('pv-pair').textContent = quoteFor(st.cfg.net, st.pair)?.name ?? st.pair;
+  const soc = readSocials();
+  $('socnote').textContent = soc.bad.join('. ');
+  $('pv-links').replaceChildren(...SOCIALS.filter((k) => soc.links[k]).map((k) => h('span', { class: 'pv-link', text: SOC_LABEL[k] })));
+  st.links = soc.links;
   const need = [], at = [];
   const miss = (label, id) => { need.push(label); at.push(id); };
   if (!st.side) miss('pick a side', 'side-bull');
@@ -47,6 +92,7 @@ function refresh() {
   if (!$('symbol').value.trim()) miss('a symbol', 'symbol');
   if (!st.image) miss('an image', 'image');
   if (st.image && st.image.size > 2 * 1024 * 1024) miss('a smaller image (2 MB max)', 'image');
+  if (soc.bad.length) miss('fix the links', 'soc-' + SOCIALS.find((k) => $('soc-' + k).getAttribute('aria-invalid') === 'true'));
   if (!$('risk').checked) miss('tick the risk note', 'risk');
   st.need = at;
   const b = $('launch');
@@ -68,7 +114,7 @@ async function onLaunch() {
   try {
     log('Uploading the image and details…');
     const image = await toDataUrl(st.image);
-    const meta = buildMetadata({ name: $('name').value, symbol: $('symbol').value, description: $('desc').value, image: 'pending', side: st.side });
+    const meta = buildMetadata({ name: $('name').value, symbol: $('symbol').value, description: $('desc').value, image: 'pending', side: st.side, socials: st.links });
     const up = await fetch(st.cfg.upload, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image, meta }) });
     if (!up.ok) throw new Error((await up.json().catch(() => null))?.error ?? 'The upload failed. Try again.');
     const { uri } = await up.json();

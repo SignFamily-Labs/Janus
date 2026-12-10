@@ -26,7 +26,7 @@
         <a class="btn lg bear" href="/launch?side=bear"><span>Launch a Bear ▼</span><i class="arr">→</i></a>
       </div>
     </div>
-    <div class="ticker" aria-label="Janus coins on Solana"><div class="ticker-track" id="ticker-track"></div></div>
+    <div class="ticker" aria-label="Janus coins, then what is trending on Solana"><div class="ticker-track" id="ticker-track"></div></div>
   </section>
 
   <section class="wrap">
@@ -40,6 +40,35 @@
     <div class="statement reveal">
       <p>Every coin is a vote. <em>Pick a side,</em> fight for the seam, and share the fees with the people who hold you.</p>
       <div class="glyph" id="glyph"></div>
+    </div>
+  </section>
+
+  <section class="section tight" id="mkt-sec">
+    <div class="wrap reveal">
+      <div class="panel" id="mkt">
+        <div class="panel-head">
+          <div><h2>Solana <em>right now</em></h2><p id="mkt-sub">Live market data, refreshed every minute</p></div>
+          <a class="btn" href="/explore?tab=market"><span>All Solana markets</span><i class="arr">→</i></a>
+        </div>
+        <div class="panel-body">
+          <div class="pcell mstats">
+            <div><span>SOL price</span><b id="m-sol">…</b><small id="m-sol-c"></small></div>
+            <div><span>DEX volume, 24h</span><b id="m-dex">…</b><small id="m-dex-c"></small></div>
+            <div><span>Launchpad volume, 24h</span><b id="m-pads">…</b><small id="m-pads-c"></small></div>
+            <div><span>Value locked</span><b id="m-tvl">…</b><small>across Solana DeFi</small></div>
+          </div>
+          <div class="mkt3">
+            <div class="pcell"><div class="col-head"><h3>Trending</h3><span class="muted">Jupiter, last hour</span></div><div id="m-trend"><p class="muted fs-14 pad">Loading…</p></div></div>
+            <div class="pcell"><div class="col-head"><h3>Hot on <em>DexScreener</em></h3><span class="muted">Most boosted</span></div><div id="m-boost"><p class="muted fs-14 pad">Loading…</p></div></div>
+            <div class="pcell"><div class="col-head"><h3>Just <em>launched</em></h3><span class="muted">Every launchpad</span></div><div id="m-fresh"><p class="muted fs-14 pad">Loading…</p></div></div>
+          </div>
+          <div class="pcell" id="pads-cell">
+            <div class="col-head"><h3>Launchpads <em>today</em></h3><span class="muted">24h volume, DefiLlama</span></div>
+            <div class="pads" id="m-padlist"></div>
+            <p class="mfoot"><span class="muted fs-14">Janus joins this list at mainnet. Every Janus coin also picks a side.</span><a href="/launch">Launch on Janus →</a></p>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -87,7 +116,7 @@
       <div class="section-head"><div><p class="eyebrow">How it works</p><h2>One transaction. <em>Two faces.</em></h2></div></div>
       <div class="steps">
         <div class="step"><div class="n">01 / Side</div><h3>Choose a side</h3><p>Every coin joins the Bulls or the Bears, written on the coin for good. A Bear is a team, not a short.</p></div>
-        <div class="step"><div class="n">02 / Pair</div><h3>Pick a pair</h3><p>SOL, USDC, or a real stock: Tesla, Nvidia or the S&amp;P 500. Your fees are paid in the asset you pick.</p></div>
+        <div class="step"><div class="n">02 / Pair</div><h3>Pick a pair</h3><p>SOL, USDC, or a real stock, from Tesla and Nvidia to the S&amp;P 500. Your fees are paid in the asset you pick.</p></div>
         <div class="step"><div class="n">03 / Fees</div><h3>Share the fees</h3><p>Trading fees split 60% to you, 30% to buying back and burning your coin, and 10% to Janus. When the curve fills, liquidity moves to Meteora and is locked for good.</p></div>
       </div>
     </div>
@@ -96,15 +125,16 @@
   <section class="section tight" style="padding-top:20px">
     <div class="wrap reveal" id="open-ground">
       <div class="ground">
-        <div class="ground-num"><b>3</b><span>stock pairs at launch</span></div>
+        <div class="ground-num"><b id="stock-n">392</b><span>stocks you can pair with</span></div>
         <div>
           <p class="eyebrow">Stock pairs</p>
           <h2>Pair a coin with <em>a real stock.</em></h2>
-          <p class="lede">Tesla, Nvidia and the S&amp;P 500 trade on Solana as xStocks. A Janus coin can pair with one, so its fees are paid in that stock.</p>
-          <div class="chips" style="margin-top:18px"><span class="chip">Tesla · TSLAx</span><span class="chip">Nvidia · NVDAx</span><span class="chip">S&amp;P 500 · SPYx</span></div>
-          <p class="note" id="stock-note" style="margin-top:14px"></p>
+          <p class="lede">Tokenized stocks trade on Solana as xStocks, and Meteora accepts every one of them as a pair. Fees on a stock-paired coin are paid in that stock. Janus opens with the most traded.</p>
+          <p class="note" id="stock-note"></p>
         </div>
       </div>
+      <div class="stockgrid" id="stocks"></div>
+      <p class="mfoot"><span class="muted fs-14" id="stock-foot">xStocks prices from Jupiter. They follow US market hours on their home markets.</span><a href="/explore?tab=market&amp;list=stocks">Every stock →</a></p>
     </div>
   </section>
 

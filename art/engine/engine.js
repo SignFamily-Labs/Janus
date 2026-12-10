@@ -47,7 +47,7 @@ function beads(ctx, cx, cy, r, n, rad, color) {
 function coin(ctx, S, kind) {
   const cx = S / 2, cy = S / 2, R = S * 0.47;
   const bandCol = kind === 'bear' ? DEEPOR : DEEP;
-  const legend = { bull: 'TAVRVS · IANVS BIFRONS · ELYSIVM · MMXXVI · ', bear: 'VRSVS · IANVS BIFRONS · ELYSIVM · MMXXVI · ', janus: 'IANVS BIFRONS · TAVRVS ET VRSVS · MMXXVI · ' }[kind];
+  const legend = { bull: 'TAVRVS · IANVS BIFRONS · SOLANA · MMXXVI · ', bear: 'VRSVS · IANVS BIFRONS · SOLANA · MMXXVI · ', janus: 'IANVS BIFRONS · TAVRVS ET VRSVS · MMXXVI · ' }[kind];
 
   // shadow + milled metal edge
   ctx.save(); ctx.shadowColor = 'rgba(6,8,60,.45)'; ctx.shadowBlur = S * 0.04; ctx.shadowOffsetY = S * 0.018;
