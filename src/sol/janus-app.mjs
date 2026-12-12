@@ -76,10 +76,10 @@ async function books() {
     ? h('div', { class: 'tscroll' }, h('table', { class: 'trades' },
       h('thead', {}, h('tr', {}, ...['What', 'Coin', 'SOL', 'Tokens', 'When'].map((x, i) => h('th', { class: i >= 2 ? 'n' : '', text: x })))),
       h('tbody', {}, ...events.map(row))))
-    : h('p', { class: 'note', text: 'Nothing yet. The first run comes once a coin is past its start (24 hours for $JANUS, 48 for other coins) and has 0.01 SOL waiting.' });
+    : h('p', { class: 'note', text: 'Nothing yet. The first run comes once a coin is 24 hours past its first trade and has 0.01 SOL waiting.' });
 
   const shown = b.coins.filter((c) => BigInt(c.in) > 0n || burnedAll(c) > 0n);
-  const waitMs = (c) => (c.mint === b.janusMint ? b.rules.janusStartAfterHours ?? 24 : b.rules.startAfterHours ?? 48) * 36e5;
+  const waitMs = (c) => (c.mint === b.janusMint ? b.rules.janusStartAfterHours ?? 24 : b.rules.startAfterHours ?? 24) * 36e5;
   const next = (c) => (c.launchedAt && Date.now() - c.launchedAt < waitMs(c)
     ? `starts in ${Math.ceil((c.launchedAt + waitMs(c) - Date.now()) / 36e5)} h`
     : BigInt(c.waiting) >= 10_000_000n ? sol(c.waiting) + ', next run' : sol(c.waiting) + ' waiting');
@@ -93,8 +93,7 @@ async function books() {
 
   const rules = h('ul', { class: 'plain' },
     h('li', {}, h('b', { text: 'Daily, at a random hour. ' }), 'The hour changes every day and isn’t announced, so nobody can trade ahead of it. Bigger amounts are split into up to three buys.'),
-    h('li', {}, h('b', { text: '$JANUS: 24 hours after it goes live. ' }), 'Before its first buyback, the team burns its whole 1% launch buy in two tranches, from the team wallet, shown here as team burns.'),
-    h('li', {}, h('b', { text: 'Other coins: 48 hours after the first trade. ' }), 'A coin’s first buyback waits two days, so launch snipers can’t time it.'),
+    h('li', {}, h('b', { text: '24 hours after the first trade. ' }), 'A coin’s first buyback waits a day, so launch snipers can’t time it. For $JANUS, the team burns its whole 1% launch buy in two tranches before then, from the team wallet, shown here as team burns.'),
     h('li', {}, h('b', { text: '0.01 SOL minimum. ' }), 'Smaller amounts roll over to the next day, so network fees don’t eat them.'),
     h('li', {}, h('b', { text: 'Each coin’s SOL buys only that coin, ' }), 'and what is bought is burned on chain, so the supply goes down. SOL used includes network fees, and once, on the burn wallet’s very first buy, about 0.0007 SOL of rent for its trading record.'),
     h('li', {}, h('b', { text: 'Changes are posted first. ' }), 'The split and these rules change only after notice on this page and on X.'));

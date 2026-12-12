@@ -7,8 +7,8 @@
 // "janus:burn <mint>". SOL used counts network fees, and the token account's rent comes back when the burn closes it.
 
 export const RULES = {
-  startAfterMs: 48 * 3600e3, // a coin's buybacks start 48 h after its first trade
-  janusStartAfterMs: 24 * 3600e3, // $JANUS's own start 24 h after it goes live (the team burns its 1% before then)
+  startAfterMs: 24 * 3600e3, // a coin's buybacks start 24 h after its first trade
+  janusStartAfterMs: 24 * 3600e3, // $JANUS too (the team burns its 1% before then); kept apart in case they differ
   minLamports: 10_000_000n, // below 0.01 SOL waiting, roll over to the next day
   chunks: 3, // the day's buy is split into up to this many buys
   chunkMinLamports: 50_000_000n, // ...but no buy smaller than 0.05 SOL when splitting

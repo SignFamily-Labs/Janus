@@ -2,7 +2,7 @@
 // live in the host's settings and nowhere else. One run, once a day:
 //   1. pay out every Janus coin's waiting creator fees (anyone may; the locked split sends 30% to the burn wallet)
 //   2. $JANUS only: split the rewards wallet's SOL 10 / 35 / 15 to buyback, community pot and treasury
-//   3. read the books from chain (burn-lib), and for each coin past its first 48 h with 0.01 SOL or more waiting:
+//   3. read the books from chain (burn-lib), and for each coin past its first 24 h with 0.01 SOL or more waiting:
 //      buy that coin with its own SOL, in up to three buys, then burn everything bought and close the account.
 // Every buyback and burn carries a public memo naming its coin, which is how the ledger ties it back.
 import BN from 'bn.js';

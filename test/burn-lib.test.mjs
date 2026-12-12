@@ -53,9 +53,9 @@ test('split of the rewards: 10 / 35 / 15 of 60, nothing lost to rounding', () =>
   assert.equal(s.buyback, 10_000_000n); assert.equal(s.pot, 35_000_000n); assert.equal(s.buyback + s.pot + s.treasury, 60_000_001n);
 });
 
-test('plan: waits 48 h, rolls over small amounts, splits big ones', () => {
+test('plan: waits 24 h, rolls over small amounts, splits big ones', () => {
   const day = 24 * 3600e3, now = 10 * day;
-  assert.equal(planBuyback({ firstTradeAt: now - day, available: 10n ** 9n, now }).ok, false);
+  assert.equal(planBuyback({ firstTradeAt: now - day / 2, available: 10n ** 9n, now }).ok, false);
   assert.match(planBuyback({ firstTradeAt: now - 3 * day, available: 9_999_999n, now }).why, /rolls over/);
   assert.deepEqual(planBuyback({ firstTradeAt: now - 3 * day, available: 20_000_000n, now }).buys, [20_000_000n]);
   const big = planBuyback({ firstTradeAt: now - 3 * day, available: 1_000_000_001n, now });
@@ -113,11 +113,12 @@ test('bot keys: Phantom text or key-file list; status says yes/no only', async (
   assert.ok(SOL_CONFIG.burn);
 });
 
-test('$JANUS: buybacks start after 24 h, other coins after 48 h', () => {
+test('$JANUS and every other coin: buybacks start after 24 h', () => {
   const h = 3600e3, now = 100 * h;
   assert.equal(planBuyback({ firstTradeAt: now - 25 * h, available: 10n ** 9n, now, janus: true }).ok, true);
   assert.match(planBuyback({ firstTradeAt: now - 23 * h, available: 10n ** 9n, now, janus: true }).why, /24 hours/);
-  assert.match(planBuyback({ firstTradeAt: now - 25 * h, available: 10n ** 9n, now }).why, /48 hours/);
+  assert.equal(planBuyback({ firstTradeAt: now - 25 * h, available: 10n ** 9n, now }).ok, true);
+  assert.match(planBuyback({ firstTradeAt: now - 23 * h, available: 10n ** 9n, now }).why, /24 hours/);
 });
 
 test('team burns of $JANUS are counted apart; others’ burns and other coins are not', () => {
