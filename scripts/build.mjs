@@ -29,3 +29,19 @@ await build({
   legalComments: 'none',
 });
 console.log('built site/app/ (home, explore, launch, coin, me, janus, rules)');
+
+// The scoreboard's server code, bundled with its packages into one self-contained file for api/sol/score.js.
+// Vercel's Node can then load it without resolving packages itself (the Pump SDK's packaging trips older Node).
+await build({
+  entryPoints: ['src/sol/score-server.mjs'],
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  target: 'node18',
+  outfile: 'api/_gen/score-server.mjs',
+  external: ['bufferutil', 'utf-8-validate', 'encoding'], // optional speedups some packages try to load
+  banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
+  legalComments: 'none',
+  logLevel: 'error',
+});
+console.log('built api/_gen/score-server.mjs');

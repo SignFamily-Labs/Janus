@@ -2,7 +2,7 @@
 // event). sol is what the trader paid (buy) or got (sell), trading fees included. Shared by the coin page and the
 // scoreboard on the server.
 import bs58 from 'bs58';
-import { PUMP_PROGRAM_ID, PUMP_AMM_PROGRAM_ID, PUMP_SDK } from '@pump-fun/pump-sdk';
+import { PUMP_PROGRAM_ID, PUMP_AMM_PROGRAM_ID, PUMP_SDK } from './pump.mjs';
 
 const CURVE = PUMP_PROGRAM_ID.toBase58(), AMM = PUMP_AMM_PROGRAM_ID.toBase58();
 

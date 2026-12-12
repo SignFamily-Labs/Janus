@@ -3,7 +3,7 @@
 // failure answers 502 with a short reason code (never the error text, which could carry the RPC URL).
 export default async function handler(req, res) {
   try {
-    const { scoreNow } = await import('../../src/sol/score-server.mjs');
+    const { scoreNow } = await import('../_gen/score-server.mjs'); // built by npm run build
     const data = await scoreNow();
     res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=600');
     res.status(200).json(data);
@@ -11,6 +11,8 @@ export default async function handler(req, res) {
     const reason = /^[A-Z_0-9]{3,40}$/.test(String(e?.code ?? '')) ? e.code : e?.name === 'SyntaxError' ? 'SYNTAX' : 'READ_FAILED';
     console.error('score', reason, e?.name);
     res.setHeader('Cache-Control', 'no-store');
-    res.status(502).json({ error: 'Scoreboard unavailable', reason });
+    // A SyntaxError on load names a module or export, never the RPC URL: its first line is safe to show.
+    const detail = e?.name === 'SyntaxError' ? String(e.message).split('\n')[0].replace(/https?:\/\/\S+/g, '[url]').slice(0, 200) : undefined;
+    res.status(502).json({ error: 'Scoreboard unavailable', reason, detail });
   }
 }

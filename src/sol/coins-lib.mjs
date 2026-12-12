@@ -1,7 +1,7 @@
 // Every Janus coin on Solana, read straight from chain: no page code, so the site's server functions use it too.
 // Janus coins are the ones whose creator-fee sharing config lists Janus first at 10%, the burn wallet at 30% and the
 // creator at 60%, locked. One filtered scan finds them; then one batched read each for curves, mints and pools.
-import { PUMP_SDK, PUMP_FEE_PROGRAM_ID, bondingCurvePda, canonicalPumpPoolPda } from '@pump-fun/pump-sdk';
+import { PUMP_SDK, PUMP_FEE_PROGRAM_ID, bondingCurvePda, canonicalPumpPoolPda } from './pump.mjs';
 import { NATIVE_MINT, TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID, getAssociatedTokenAddressSync } from '@solana/spl-token';
 import { SHARE_OFFSET, janusCreator, curveStats } from './sol-lib.mjs';
 import { coinInfos } from './chain.mjs';

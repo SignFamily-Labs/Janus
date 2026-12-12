@@ -1,7 +1,7 @@
 // Server side of the scoreboard: connects to the private RPC and keeps the result for a minute, so many visitors
 // cost one chain read. Used by api/sol/score.js and the local dev server.
 import { Connection, PublicKey } from '@solana/web3.js';
-import { OnlinePumpSdk } from '@pump-fun/pump-sdk';
+import { OnlinePumpSdk } from './pump.mjs';
 import { upstreamFor } from './rpc-lib.mjs';
 import { buildScore } from './score-lib.mjs';
 import { SOL_CONFIG as cfg } from './sol-config.mjs';
