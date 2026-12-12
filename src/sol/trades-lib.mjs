@@ -27,7 +27,7 @@ export function parseTrade(tx, { mint, curve, poolSolVault, events }) {
   if (ev.length) sol = ev.reduce((t, e) => t + e.sol, 0n);
   return {
     sig: tx.transaction.signatures[0], time: (tx.blockTime ?? 0) * 1000, trader,
-    side: tokens > 0n ? 'buy' : 'sell', launch,
+    side: tokens > 0n ? 'buy' : 'sell', launch, price: ev.length ? ev.at(-1).price ?? null : null,
     tokens: tokens < 0n ? -tokens : tokens, sol: sol < 0n ? -sol : sol,
   };
 }

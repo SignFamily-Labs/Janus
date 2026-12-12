@@ -30,19 +30,19 @@ await build({
 });
 console.log('built site/app/ (home, explore, launch, coin, me, janus, rules)');
 
-// The scoreboard's server code, bundled with its packages into one self-contained file for api/sol/score.js.
+// The server code (scoreboard, charts), bundled with its packages into one self-contained file for the api/sol functions.
 // Vercel's Node can then load it without resolving packages itself (the Pump SDK's packaging trips older Node).
 await build({
-  entryPoints: ['src/sol/score-server.mjs'],
+  entryPoints: ['src/sol/server.mjs'],
   bundle: true,
   format: 'esm',
   platform: 'node',
   target: 'node18',
-  outfile: 'api/_gen/score-server.mjs',
+  outfile: 'api/_gen/server.mjs',
   external: ['bufferutil', 'utf-8-validate', 'encoding'], // optional speedups some packages try to load
   // CommonJS names some bundled packages still use (require, __filename, __dirname), defined for the ESM bundle.
   banner: { js: "import { createRequire as __cr } from 'node:module'; import { fileURLToPath as __fu } from 'node:url'; import { dirname as __dn } from 'node:path'; const require = __cr(import.meta.url); const __filename = __fu(import.meta.url); const __dirname = __dn(__filename);" },
   legalComments: 'none',
   logLevel: 'error',
 });
-console.log('built api/_gen/score-server.mjs');
+console.log('built api/_gen/server.mjs');

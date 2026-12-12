@@ -40,22 +40,37 @@ export function tallySides(coins, trades) {
 }
 
 // Run fn over items, at most n at a time (the free RPC plan allows about 10 requests a second).
-async function pool(items, n, fn) {
+export async function pool(items, n, fn) {
   const out = new Array(items.length); let next = 0;
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (next < items.length) { const i = next++; out[i] = await fn(items[i], i); } }));
   return out;
 }
 
-// Signatures on an address back to `since`, newest first (pages of 100, at most 10 pages).
-async function sigsSince(conn, address, since) {
-  const out = []; let before;
+// Signatures on an address back to `since`, newest first (pages of 100, at most 10 pages). With `all`, returns
+// { sigs, first, complete }: first is the oldest transaction's time, complete is false when the cap cut it short.
+export async function sigsSince(conn, address, since, { all = false } = {}) {
+  const out = []; let before, first = null, complete = false;
   for (let page = 0; page < 10; page++) {
     const got = await conn.getSignaturesForAddress(address, { limit: 100, before }, 'confirmed');
     for (const s of got) if ((s.blockTime ?? 0) * 1000 >= since && !s.err) out.push(s.signature);
-    if (got.length < 100 || (got.at(-1).blockTime ?? 0) * 1000 < since) break;
+    if (got.length) first = (got.at(-1).blockTime ?? 0) * 1000;
+    if (got.length < 100) { complete = true; break; }
+    if ((got.at(-1).blockTime ?? 0) * 1000 < since) break;
     before = got.at(-1).signature;
   }
-  return out;
+  return all ? { sigs: out, first, complete } : out;
+}
+
+// Parsed transactions for a list of signatures, 20 to a request, kept by a warm server (they are final).
+export async function readTxs(conn, sigs) {
+  const todo = sigs.filter((s) => !seen.has(s));
+  for (let i = 0; i < todo.length; i += 20) {
+    const batch = todo.slice(i, i + 20);
+    const txs = await conn.getParsedTransactions(batch, { maxSupportedTransactionVersion: 0, commitment: 'confirmed' });
+    batch.forEach((s, j) => { if (txs[j]) seen.set(s, txs[j]); });
+  }
+  if (seen.size > SEEN_MAX) for (const k of [...seen.keys()].slice(0, seen.size - SEEN_MAX)) seen.delete(k);
+  return sigs.map((s) => seen.get(s) ?? null);
 }
 
 // Parsed transactions are final once confirmed, so a warm server keeps the ones it has read.
@@ -70,15 +85,9 @@ export async function buildScore({ conn, cfg, global, PublicKey, now = Date.now(
   const perCoin = await pool(coins, 3, async (c) => {
     const venues = [c.curve, c.poolPk].filter(Boolean);
     const sigs = [...new Set((await Promise.all(venues.map((a) => sigsSince(conn, new PublicKey(a), since)))).flat())];
-    const todo = sigs.filter((s) => !seen.has(s));
-    for (let i = 0; i < todo.length; i += 20) {
-      const batch = todo.slice(i, i + 20);
-      const txs = await conn.getParsedTransactions(batch, { maxSupportedTransactionVersion: 0, commitment: 'confirmed' });
-      batch.forEach((s, j) => { if (txs[j]) seen.set(s, txs[j]); });
-    }
-    if (seen.size > SEEN_MAX) for (const k of [...seen.keys()].slice(0, seen.size - SEEN_MAX)) seen.delete(k);
+    const txs = await readTxs(conn, sigs);
     const opts = { mint: c.mint, curve: c.curve, poolSolVault: c.poolSolVault, events: tradeEventsFor({ mint: c.mint, poolPk: c.poolPk }) };
-    return sigs.map((s) => parseTrade(seen.get(s), opts)).filter((t) => t && t.time >= since).map((t) => ({ ...t, mint: c.mint }));
+    return txs.map((tx) => parseTrade(tx, opts)).filter((t) => t && t.time >= since).map((t) => ({ ...t, mint: c.mint }));
   });
   const { sides, lead } = tallySides(coins, perCoin.flat());
   return { at: now, net: cfg.net, window: '24h', sides, lead };

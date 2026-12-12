@@ -3,7 +3,7 @@
 // failure answers 502 with a short reason code (never the error text, which could carry the RPC URL).
 export default async function handler(req, res) {
   try {
-    const { scoreNow } = await import('../_gen/score-server.mjs'); // built by npm run build
+    const { scoreNow } = await import('../_gen/server.mjs'); // built by npm run build
     const data = await scoreNow();
     res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=600');
     res.status(200).json(data);

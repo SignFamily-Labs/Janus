@@ -7,6 +7,8 @@ import { PUMP_SDK, bondingCurvePda, feeSharingConfigPda, getBuyTokenAmountFromSo
 import { h, fmt } from '../../site/js/common.js';
 import { parseTrade, mergeTrades } from './trades-lib.mjs';
 import { tradeEventsFor } from './trade-events.mjs';
+import { chartSeries } from './chart-lib.mjs';
+import { priceChart } from './chart-view.mjs';
 import { parseAmount, formatAmount, minOut } from '../trade-lib.mjs';
 import { SIDE_LABEL, isPubkey, solRefusal, SOL_RESERVE, janusCreator, curveStats, DEFAULT_SPLIT } from './sol-lib.mjs';
 import { solContext, pumpGlobal, rpcConnection, sendAndConfirm, signFresh, expiredText, errDetail } from './board.mjs';
@@ -113,6 +115,7 @@ function render() {
   el.stats = h('div', { class: 'card' });
   el.holders = h('div', { class: 'card' }, h('h3', { text: 'Top holders' }), h('p', { class: 'note', text: 'Loading…' }));
   el.trades = h('div', { class: 'card' }, h('h3', { text: 'Trades' }), h('p', { class: 'note', text: 'Loading…' }));
+  el.chart = priceChart();
   el.trade = h('div', { class: 'card trade', id: 'trade' });
   const addr = (label, a, kind) => h('div', { style: 'margin-bottom:14px' }, h('div', { class: 'note', text: label }),
     h('a', { class: 'addr', href: ex(kind, a), target: '_blank', rel: 'noopener noreferrer', text: a + ' ↗' }));
@@ -124,7 +127,7 @@ function render() {
         h('span', { class: 'pill say', text: 'Paired with SOL' }), st.cfg.net === 'devnet' ? h('span', { class: 'pill say', text: 'Devnet test coin' }) : null)),
       h('div', { class: 'cta' }, h('a', { class: 'btn primary', href: '#trade', text: 'Buy or sell ↓', onclick: (e) => { e.preventDefault(); el.trade.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); } }))),
     h('div', { class: 'cgrid' },
-      h('div', { class: 'stack' }, el.stats, el.trades, el.holders,
+      h('div', { class: 'stack' }, el.stats, el.chart.el, el.trades, el.holders,
         h('div', { class: 'card' }, h('h3', { text: 'Details' }), addr('Token', c.mint, 'address'), addr('Bonding curve', st.curvePk.toBase58(), 'address'), addr('Creator', st.creator, 'address'), addr('Fee split (locked)', st.cfgPk.toBase58(), 'address'),
           c.description ? h('p', { class: 'note', style: 'white-space:pre-line', text: c.description }) : null,
           h('p', { class: 'note', text: 'Prices are set only by trading. Names, images and links are written by the creator and are not endorsed by Janus.' }))),
@@ -133,6 +136,7 @@ function render() {
   mountTrade();
   loadHolders();
   loadTrades();
+  loadChart();
 }
 
 // ---- Trades: buys and sells on the curve, and in the pool after graduation. Newest first, 20 at a time.
@@ -166,8 +170,25 @@ async function loadTrades(more = false) {
     if (!tr.list.length) el.trades.replaceChildren(h('h3', { text: 'Trades' }), h('p', { class: 'note', text: 'The trade list is unavailable right now. Try again in a minute.' }));
   } finally { tr.loading = false; }
 }
+// The chart: the server's full trade history (cached, from launch) plus the trades this page has loaded since,
+// so a new trade shows within seconds.
+let chartSrv = null;
+function loadChart() {
+  fetch('/api/sol/chart?mint=' + st.mint.toBase58()).then((r) => (r.ok ? r.json() : Promise.reject(new Error('chart ' + r.status))))
+    .then((d) => { chartSrv = d; paintChart(); })
+    .catch((e) => { console.warn(e.message); paintChart(); if (!tr.list.length) el.chart.unavailable(); });
+}
+function paintChart() {
+  if (!el.chart || st.supply == null) return;
+  const trades = (chartSrv?.trades ?? []).map((t) => ({ ...t, sol: BigInt(t.sol) })).concat(tr.list);
+  const me = solWallet.account;
+  el.chart.update(chartSeries({ trades, start: chartSrv?.start ?? null, supply: Number(st.supply) / 10 ** st.dec }),
+    (a) => (!a ? '' : a === me ? 'you' : a.slice(0, 4) + '…' + a.slice(-4)) + (a && a === st.creator ? ' · creator' : ''));
+}
+
 function paintTrades() {
   if (!el.trades || !tr.cursors) return;
+  paintChart();
   const me = solWallet.account, sym = st.coin.symbol;
   const who = (a) => (a === me ? 'you' : a.slice(0, 4) + '…' + a.slice(-4)) + (a === st.creator ? ' · creator' : '');
   const rows = tr.list.map((t) => h('tr', { class: t.side },

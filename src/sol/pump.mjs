@@ -4,4 +4,4 @@
 import * as P from '@pump-fun/pump-sdk';
 
 const M = P.PUMP_SDK ? P : P.default;
-export const { PUMP_SDK, PUMP_PROGRAM_ID, PUMP_AMM_PROGRAM_ID, PUMP_FEE_PROGRAM_ID, OnlinePumpSdk, bondingCurvePda, canonicalPumpPoolPda } = M;
+export const { PUMP_SDK, PUMP_PROGRAM_ID, PUMP_AMM_PROGRAM_ID, PUMP_FEE_PROGRAM_ID, OnlinePumpSdk, bondingCurvePda, canonicalPumpPoolPda, feeSharingConfigPda } = M;
