@@ -20,7 +20,7 @@ solContext().then(({ cfg }) => {
   const devnet = cfg.net === 'devnet';
   if (devnet) $('#netflag').replaceChildren(h('i', { text: '▲' }), 'Solana devnet preview');
   $('#board-sub').textContent = (devnet ? 'Live from Solana devnet · ' : 'Live from Solana · ') + today;
-  $('#stock-note').textContent = devnet ? 'Stock pairs open with the mainnet launch. This devnet preview pairs with SOL only.' : '';
+  $('#stock-note').textContent = '';
 }).catch(console.error);
 
 const row = (c) => h('a', { class: 'row', href: coinHref(c) },
@@ -118,7 +118,7 @@ function finder(coins) {
   function run() {
     const q = input.value.trim(), ql = q.toLowerCase().replace(/^\$/, '');
     if (q.length < 2) { open(false); return; }
-    const hits = isPubkey(q) ? coins.filter((c) => c.mint === q || c.pool === q)
+    const hits = isPubkey(q) ? coins.filter((c) => c.mint === q || c.creator === q)
       : coins.filter((c) => c.name.toLowerCase().includes(ql) || c.symbol.toLowerCase().includes(ql)).slice(0, 6);
     if (!hits.length) { say(isPubkey(q) ? 'No Janus coin at that address.' : 'No Janus coins match “' + q + '”.'); return; }
     items = hits.map((c) => h('a', { class: 'find-row', href: coinHref(c), role: 'option' }, solAvatar(c),

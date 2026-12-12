@@ -1,9 +1,10 @@
-// Every Janus coin on Solana, read straight from chain: one program-account scan per Janus config key,
-// one batched metadata read, one batched mint read. No indexer yet, so no 24h volume or price history.
+// Every Janus coin on Solana, read straight from chain. Janus coins are the ones whose creator-fee sharing
+// config lists Janus first at 10%, the burn wallet at 30% and the creator at 60%, locked. One filtered scan
+// finds them; then one batched read each for curves and mints. No indexer yet, so no 24h volume or history.
 import { Connection, PublicKey } from '@solana/web3.js';
-import { DynamicBondingCurveClient } from '@meteora-ag/dynamic-bonding-curve-sdk';
+import { OnlinePumpSdk, PUMP_SDK, PUMP_FEE_PROGRAM_ID, bondingCurvePda } from '@pump-fun/pump-sdk';
 import { h } from '../../site/js/common.js';
-import { priceFromSqrt, SIDE_LABEL } from './sol-lib.mjs';
+import { SIDE_LABEL, SHARE_OFFSET, janusCreator, curveStats } from './sol-lib.mjs';
 import { coinInfos } from './chain.mjs';
 
 let ctx = null;
@@ -11,11 +12,16 @@ export async function solContext() {
   if (ctx) return ctx;
   const cfg = await fetch('/sol.json').then((r) => r.json());
   const conn = new Connection(cfg.rpc, 'confirmed');
-  ctx = { cfg, conn, client: new DynamicBondingCurveClient(conn, 'confirmed') };
+  const sdk = new OnlinePumpSdk(conn);
+  ctx = { cfg, conn, sdk, global: null };
   return ctx;
 }
+export async function pumpGlobal() {
+  const c = await solContext();
+  c.global ??= await c.sdk.fetchGlobal();
+  return c.global;
+}
 
-const SOL = 1e9;
 let pending = null;
 export function janusCoins({ fresh = false } = {}) {
   if (fresh) pending = null;
@@ -23,39 +29,42 @@ export function janusCoins({ fresh = false } = {}) {
   return pending;
 }
 
+// Launch time of a coin: the block time of the oldest transaction on its sharing config (made in the launch).
+const born = new Map();
+async function launchedAt(conn, cfgPk) {
+  const k = cfgPk.toBase58();
+  if (!born.has(k)) born.set(k, conn.getSignaturesForAddress(cfgPk, { limit: 1000 }).then((s) => (s.at(-1)?.blockTime ?? 0) * 1000).catch(() => 0));
+  return born.get(k);
+}
+
 async function load() {
-  const { cfg, conn, client } = await solContext();
-  const keys = Object.values(cfg.configs);
-  const [configs, pools] = await Promise.all([
-    Promise.all(keys.map((k) => client.state.getPoolConfig(k))),
-    Promise.all(keys.map((k) => client.state.getPoolsByConfig(k))),
-  ]);
-  const byKey = Object.fromEntries(keys.map((k, i) => [k, configs[i]]));
-  const list = pools.flat().map((p) => ({ pk: p.publicKey, ps: p.account.poolState ?? p.account }));
+  const { cfg, conn } = await solContext();
+  const [global, accts] = await Promise.all([pumpGlobal(),
+    conn.getProgramAccounts(PUMP_FEE_PROGRAM_ID, { filters: [{ memcmp: { offset: SHARE_OFFSET, bytes: cfg.janus } }] })]);
+  const list = [];
+  for (const { pubkey, account } of accts) {
+    let sc; try { sc = PUMP_SDK.decodeSharingConfig(account); } catch { continue; }
+    const creator = janusCreator(sc, cfg);
+    if (creator) list.push({ cfgPk: pubkey, mint: sc.mint, creator });
+  }
   if (!list.length) return [];
-  const mints = list.map((x) => x.ps.baseMint);
-  const [infos, mintAccs] = await Promise.all([coinInfos(conn, mints), conn.getMultipleParsedAccounts(mints)]);
-  return list.map(({ pk, ps }, i) => {
-    const c = byKey[ps.config.toBase58()];
-    const dec = c.tokenDecimal;
-    const supply = Number(mintAccs.value[i]?.data?.parsed?.info?.supply ?? 0) / 10 ** dec;
-    const price = priceFromSqrt(ps.sqrtPrice, dec, 9);
-    const raised = Number(ps.quoteReserve.toString()) / SOL, goal = Number(c.migrationQuoteThreshold.toString()) / SOL;
-    return {
-      ...infos[i], pool: pk.toBase58(), creator: ps.creator.toBase58(),
-      launchedAt: Number(c.activationType) === 1 ? Number(ps.activationPoint.toString()) * 1000 : null,
-      order: Number(ps.activationPoint.toString()),
-      price, mcap: price * supply, raised, goal, progress: goal ? Math.min(1, raised / goal) : 0,
-      graduated: Number(ps.isMigrated) === 1,
-      creatorFee: Number(ps.creatorQuoteFee.toString()) / SOL, creatorBaseFee: ps.creatorBaseFee.toString(), creatorQuoteFee: ps.creatorQuoteFee.toString(),
-    };
-  }).sort((a, b) => b.order - a.order);
+  const mints = list.map((x) => x.mint);
+  const [curves, infos, times] = await Promise.all([
+    conn.getMultipleAccountsInfo(mints.map((m) => bondingCurvePda(m))),
+    coinInfos(conn, mints),
+    Promise.all(list.map((x) => launchedAt(conn, x.cfgPk))),
+  ]);
+  return list.map((x, i) => {
+    if (!curves[i]) return null;
+    const curve = PUMP_SDK.decodeBondingCurve(curves[i]);
+    return { ...infos[i], ...curveStats(curve, global), creator: x.creator, sharingConfig: x.cfgPk.toBase58(), launchedAt: times[i] || null, order: times[i] || 0 };
+  }).filter(Boolean).sort((a, b) => b.order - a.order);
 }
 
 // The first coin launched on each side stays its founder for good.
 export function founders(coins) {
   const out = {};
-  for (const side of ['bull', 'bear']) out[side] = coins.filter((c) => c.side === side).sort((a, b) => a.order - b.order)[0] ?? null;
+  for (const side of ['bull', 'bear']) out[side] = coins.filter((c) => c.side === side).sort((a, b) => (a.order || Infinity) - (b.order || Infinity))[0] ?? null;
   return out;
 }
 
@@ -67,7 +76,7 @@ export function sideTotals(coins) {
 
 // ---- shared bits of UI
 
-export const coinHref = (c) => '/coin?pool=' + c.pool;
+export const coinHref = (c) => '/coin?mint=' + c.mint;
 
 export function solAvatar(c, size) {
   const box = h('span', { class: 'av' });

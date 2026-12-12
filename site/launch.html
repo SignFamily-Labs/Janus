@@ -23,7 +23,7 @@
     <form onsubmit="return false">
       <div class="lstep"><h3><i>i</i> Choose your side</h3>
         <div class="sides">
-          <button type="button" class="sidecard bull" id="side-bull" aria-pressed="false"><span class="badge bull">▲ Bull</span><b>Long the future</b><span>Optimists and builders. Fits SOL, USDC and stock pairs.</span><span class="face" data-face="bull"></span></button>
+          <button type="button" class="sidecard bull" id="side-bull" aria-pressed="false"><span class="badge bull">▲ Bull</span><b>Long the future</b><span>Optimists and builders. Long whatever they believe in.</span><span class="face" data-face="bull"></span></button>
           <button type="button" class="sidecard bear" id="side-bear" aria-pressed="false"><span class="badge bear">▼ Bear</span><b>Fade the crowd</b><span>Skeptics and contrarians. A team, not a short, until Side Treasuries arrive.</span><span class="face" data-face="bear"></span></button>
         </div>
       </div>
@@ -43,13 +43,13 @@
       </div>
       <div class="lstep"><h3><i>iii</i> The market</h3>
         <div class="fields">
-          <div><div class="note" style="margin-bottom:10px">Paired with. Fees are paid in this asset.</div><div class="pgroups" id="pairs"></div><p class="note" id="pairnote" style="margin:10px 0 0"></p></div>
+          <div><div class="note" style="margin-bottom:10px">Paired with. Fees are paid in SOL.</div><div class="pgroups" id="pairs"></div><p class="note" id="pairnote" style="margin:10px 0 0"></p></div>
         </div>
       </div>
       <div class="lstep"><h3><i>iv</i> Where the fees go</h3>
         <div class="splitbar"><i style="flex:10;background:#0f137a"></i><i style="flex:60;background:#4f54e6"></i><i style="flex:30;background:#aeb0ee"></i></div>
         <div class="legend"><div><span class="sw" style="background:#0f137a"></span>Janus<b>10%</b></div><div><span class="sw" style="background:#4f54e6"></span>You, the creator<b>60%</b></div><div><span class="sw" style="background:#aeb0ee"></span>Buyback and burn of your coin<b>30%</b></div></div>
-        <p class="note" style="margin-top:14px">Shares of the trading fee after Meteora’s protocol cut. Set for good at launch.</p>
+        <p class="note" style="margin-top:14px">Shares of your coin’s creator fee, taken on every trade. The split is written on chain in the launch and locked for good: nobody can change it, Janus included.</p>
       </div>
       <div class="lstep" style="border:0"><h3><i>v</i> Confirm</h3>
         <label class="check"><input type="checkbox" id="risk" name="risk"><span>I understand this is a devnet preview, prices are set only by trading, and nothing here is a promise of profit.</span></label>
@@ -64,12 +64,12 @@
         <div class="top2"><span class="av" id="pv-av">?</span><div><h3 id="pv-name">Your coin</h3><div class="mono muted" id="pv-sym">$SYMBOL</div></div></div>
         <div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap"><span id="pv-side"></span><span class="pill" id="pv-pair">SOL</span></div>
         <div class="pv-links" id="pv-links"></div>
-        <dl><div><dt>Trading fee</dt><dd id="pv-fee">1%</dd></div><div><dt>Your fee share</dt><dd id="pv-share">0.48% of volume</dd></div><div><dt>Graduates at</dt><dd id="pv-grad">…</dd></div><div><dt>Liquidity</dt><dd>Locked after graduation</dd></div></dl>
+        <dl><div><dt>Creator fee</dt><dd id="pv-fee">…</dd></div><div><dt>Your fee share</dt><dd id="pv-share">…</dd></div><div><dt>Graduates at</dt><dd id="pv-grad">…</dd></div><div><dt>Liquidity</dt><dd>Locked after graduation</dd></div></dl>
       </div>
       <p class="note" style="margin-top:14px">This is how your coin will look on the board.</p>
     </aside>
   </div>
 </main>
-<script type="module" src="app/launch.js?v=1"></script>
+<script type="module" src="app/launch.js?v=2"></script>
 </body>
 </html>

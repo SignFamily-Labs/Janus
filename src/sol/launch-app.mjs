@@ -1,15 +1,13 @@
 // Janus on Solana: the launch page. Bundled to site/app/launch.js.
 import { page } from './page.mjs';
-import { Connection, Keypair, PublicKey } from '@solana/web3.js';
-import { NATIVE_MINT } from '@solana/spl-token';
-import { DynamicBondingCurveClient, deriveDbcPoolAddress } from '@meteora-ag/dynamic-bonding-curve-sdk';
+import { Keypair, PublicKey, Transaction, ComputeBudgetProgram } from '@solana/web3.js';
+import { PUMP_SDK, computeFeesBps } from '@pump-fun/pump-sdk';
 import { h } from '../../site/js/common.js';
 import { coinFace } from '../../site/js/coin-mark.js';
 import { SOCIAL_ICONS } from '../../site/js/social-icons.js';
 import { cleanSocial } from '../launch-lib.mjs';
-import xs from './xstocks.json' with { type: 'json' };
-import { buildMetadata, quoteFor, SIDE_LABEL, solRefusal, dbcFeeShares } from './sol-lib.mjs';
-import { sideBadge } from './board.mjs';
+import { buildMetadata, SIDE_LABEL, solRefusal, janusShares, DEFAULT_SPLIT, curveStats } from './sol-lib.mjs';
+import { sideBadge, solContext, pumpGlobal } from './board.mjs';
 import { solWallet } from './wallet.mjs';
 import { solConnect } from './header.mjs';
 
@@ -22,9 +20,7 @@ init().catch((e) => { console.error(e); log('Could not load the Solana preview. 
 
 async function init() {
   page('/launch', log);
-  st.cfg = await fetch('/sol.json').then((r) => r.json());
-  st.conn = new Connection(st.cfg.rpc, 'confirmed');
-  st.client = new DynamicBondingCurveClient(st.conn, 'confirmed');
+  Object.assign(st, await solContext());
   $('netflag').textContent = st.cfg.net === 'devnet' ? 'Solana devnet preview' : 'Solana';
   for (const s of ['bull', 'bear']) $('side-' + s).addEventListener('click', () => { st.side = s; refresh(); });
   for (const f of document.querySelectorAll('.sidecard .face')) f.append(coinFace(f.dataset.face));
@@ -33,27 +29,29 @@ async function init() {
   $('image').addEventListener('change', (e) => { st.image = e.target.files[0] ?? null; refresh(); });
   $('launch').addEventListener('click', onLaunch);
   renderPairs();
-  const sh = dbcFeeShares(), fee = (st.cfg.feeBps ?? 100) / 100;
-  $('pv-fee').textContent = fee + '%';
-  $('pv-share').textContent = +(fee * 0.8 * sh.creatorPct / 100).toFixed(3) + '% of volume';
-  st.client.state.getPoolConfig(new PublicKey(st.cfg.configs.SOL)).then((c) => { $('pv-grad').textContent = '≈ ' + Math.round(Number(c.migrationQuoteThreshold) / 1e9) + ' SOL raised'; }).catch(() => { $('pv-grad').textContent = 'When the curve fills'; });
+  feeFacts().catch((e) => { console.error(e); $('pv-fee').textContent = 'n/a'; $('pv-share').textContent = '60% of it'; $('pv-grad').textContent = 'When the curve fills'; });
   window.addEventListener('janus:solwallet', refresh);
   await solWallet.restore();
   refresh();
 }
 
-// Pairs: SOL and USDC, then every xStock Meteora allows, most traded first. A pair is live once it has a config.
-const STOCKS = xs.stocks.slice(0, 24).map(([sym, name]) => ({ key: sym, name: name.replace(/ (Inc|Corp|Corporation)\.?$/, '') }));
+// Fee facts for the preview card, from the program's live settings for a brand-new curve.
+async function feeFacts() {
+  const global = await pumpGlobal();
+  const feeConfig = await st.sdk.fetchFeeConfig().catch(() => null);
+  const f = computeFeesBps({ global, feeConfig, mintSupply: global.tokenTotalSupply, virtualQuoteReserves: global.initialVirtualSolReserves, virtualTokenReserves: global.initialVirtualTokenReserves });
+  const bps = Number(f.creatorFeeBps.toString());
+  $('pv-fee').textContent = +(bps / 100).toFixed(3) + '% of volume';
+  $('pv-share').textContent = '≈ ' + +((bps / 100) * DEFAULT_SPLIT.creator / 10000).toFixed(3) + '% of volume';
+  const goal = curveStats({ virtualQuoteReserves: global.initialVirtualSolReserves, virtualTokenReserves: global.initialVirtualTokenReserves, realTokenReserves: global.initialRealTokenReserves, tokenTotalSupply: global.tokenTotalSupply }, global).goal;
+  $('pv-grad').textContent = '≈ ' + (goal < 10 ? goal.toFixed(2) : Math.round(goal)) + ' SOL raised';
+}
+
+// Every Janus coin trades against SOL.
 function renderPairs() {
-  const live = (k) => !!st.cfg.configs[k];
-  const chip = (key, label, code) => h('button', { type: 'button', class: 'chip', 'data-key': key, disabled: !live(key) || null, title: live(key) ? null : 'Opens with the mainnet launch', 'aria-pressed': String(key === st.pair), onclick: () => { st.pair = key; refresh(); } }, label, code ? h('small', { text: code }) : null);
-  const group = (k, items) => h('div', { class: 'pgroup' }, h('span', { class: 'pgroup-k', text: k }), h('div', { class: 'chips' }, ...items));
-  $('pairs').replaceChildren(
-    group('Crypto', [chip('SOL', 'SOL'), chip('USDC', 'USDC')]),
-    group('Stocks', [...STOCKS.map((s) => chip(s.key, s.name, s.key)), h('span', { class: 'chip ghost', text: `+${xs.stocks.length - STOCKS.length} more xStocks` })]));
-  $('pairnote').textContent = st.cfg.net === 'devnet'
-    ? `Devnet pairs with SOL only. At mainnet: SOL, USDC and xStocks. Meteora accepts all ${xs.stocks.length} xStocks, so more open on request.`
-    : 'Stock pairs follow US market hours on their own markets, and the issuer can pause a stock token.';
+  const chip = h('button', { type: 'button', class: 'chip', 'data-key': 'SOL', 'aria-pressed': 'true' }, 'SOL');
+  $('pairs').replaceChildren(h('div', { class: 'pgroup' }, h('span', { class: 'pgroup-k', text: 'Crypto' }), h('div', { class: 'chips' }, chip)));
+  $('pairnote').textContent = 'Every Janus coin trades against SOL, and its fees are paid in SOL.';
 }
 
 const SOCIALS = ['twitter', 'telegram', 'website', 'discord'];
@@ -78,7 +76,7 @@ function refresh() {
   $('pv-name').textContent = nm || 'Your coin'; $('pv-sym').textContent = '$' + (sy || 'SYMBOL');
   $('pv-side').replaceChildren(st.side ? sideBadge(st.side) : '');
   if (st.side && $('pcard').dataset.side !== st.side) { $('pcard').dataset.side = st.side; $('pface').replaceChildren(coinFace(st.side)); }
-  $('pv-pair').textContent = quoteFor(st.cfg.net, st.pair)?.name ?? st.pair;
+  $('pv-pair').textContent = 'SOL';
   const soc = readSocials();
   $('socnote').textContent = soc.bad.join('. ');
   $('pv-links').replaceChildren(...SOCIALS.filter((k) => soc.links[k]).map((k) => h('span', { class: 'pv-link', text: SOC_LABEL[k] })));
@@ -118,30 +116,74 @@ async function onLaunch() {
     if (!up.ok) throw new Error((await up.json().catch(() => null))?.error ?? 'The upload failed. Try again.');
     const { uri } = await up.json();
 
-    log(`Building the launch. ${solWallet.name} will ask you to approve…`);
-    const config = new PublicKey(st.cfg.configs[st.pair]);
+    log(`Building the launch. ${solWallet.name} will ask you to approve two transactions at once…`);
     const mint = Keypair.generate();
     const owner = new PublicKey(solWallet.account);
-    const tx = await st.client.creator.createPool({ baseMint: mint.publicKey, config, name: meta.name, symbol: meta.symbol, uri, payer: owner, poolCreator: owner });
-    tx.feePayer = owner;
+    const shares = janusShares({ janus: st.cfg.janus, burn: st.cfg.burn, creator: owner.toBase58() }).map((x) => ({ ...x, address: new PublicKey(x.address) }));
+    // 1) create the coin. 2) lock the creator fee split: Janus 10, burn 30, creator 60. Too big for one transaction.
+    const create = new Transaction().add(ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }),
+      await PUMP_SDK.createV2Instruction({ mint: mint.publicKey, name: meta.name, symbol: meta.symbol, uri, creator: owner, user: owner, mayhemMode: false }));
+    const split = await splitTx(mint.publicKey, owner, shares);
     const { blockhash, lastValidBlockHeight } = await st.conn.getLatestBlockhash('confirmed');
-    tx.recentBlockhash = blockhash;
-    tx.partialSign(mint);
-    const [signed] = await solWallet.signAll([tx]);
-    log('Sending…');
-    const sig = await st.conn.sendRawTransaction(signed.serialize(), { skipPreflight: false });
-    await st.conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
-    const pool = deriveDbcPoolAddress(NATIVE_MINT, mint.publicKey, config);
-    log('Launched.', 'ok');
-    const ex = (kind, id) => `${st.cfg.explorer}/${kind}/${id}${st.cfg.net === 'devnet' ? '?cluster=devnet' : ''}`;
-    $('success').replaceChildren(h('div', { class: 'success' }, h('h3', { text: `$${meta.symbol} is live` }),
-      h('p', { class: 'note', text: `${SIDE_LABEL[st.side]} side · mint ${mint.publicKey.toBase58()}` }),
-      h('div', { class: 'acts' }, h('a', { class: 'btn primary', href: '/coin?pool=' + pool.toBase58(), text: 'Open coin page' }), h('a', { class: 'btn', href: ex('tx', sig), target: '_blank', rel: 'noopener', text: 'View transaction ↗' }), h('a', { class: 'btn', href: ex('address', pool.toBase58()), target: '_blank', rel: 'noopener', text: 'View pool ↗' }))));
+    for (const tx of [create, split]) { tx.feePayer = owner; tx.recentBlockhash = blockhash; }
+    create.partialSign(mint);
+    const [signedCreate, signedSplit] = await solWallet.signAll([create, split]);
+    log('Creating the coin…');
+    const sig = await sendOk(signedCreate, blockhash, lastValidBlockHeight);
+    log('Locking the fee split…');
+    let splitSig = null;
+    try { splitSig = await sendOk(signedSplit, blockhash, lastValidBlockHeight); }
+    catch (e) { console.error(e); showRetry(mint.publicKey, owner, shares, meta, sig); return; }
+    showDone(mint.publicKey, meta, sig, splitSig);
   } catch (e) {
     console.error(e);
     const known = /Image|Name|Symbol|side|upload/i.test(e.message);
     log(known ? e.message : solRefusal(e).replace('trade', 'launch').replace('Nothing was traded', 'Nothing was launched'), 'bad');
   } finally { st.busy = false; refresh(); }
+}
+
+async function splitTx(mint, owner, shares) {
+  return new Transaction().add(
+    await PUMP_SDK.createFeeSharingConfig({ creator: owner, mint, pool: null }),
+    await PUMP_SDK.updateFeeShares({ authority: owner, mint, currentShareholders: [owner], newShareholders: shares, bondingCurveComplete: false }));
+}
+
+async function sendOk(signed, blockhash, lastValidBlockHeight) {
+  const sig = await st.conn.sendRawTransaction(signed.serialize(), { skipPreflight: false });
+  const res = await st.conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
+  if (res.value.err) throw new Error('custom program error: ' + JSON.stringify(res.value.err));
+  return sig;
+}
+
+const ex = (kind, id) => `${st.cfg.explorer}/${kind}/${id}${st.cfg.net === 'devnet' ? '?cluster=devnet' : ''}`;
+
+function showDone(mint, meta, sig, splitSig) {
+  log('Launched.', 'ok');
+  $('success').replaceChildren(h('div', { class: 'success' }, h('h3', { text: `$${meta.symbol} is live` }),
+    h('p', { class: 'note', text: `${SIDE_LABEL[st.side]} side · mint ${mint.toBase58()} · fee split locked` }),
+    h('div', { class: 'acts' }, h('a', { class: 'btn primary', href: '/coin?mint=' + mint.toBase58(), text: 'Open coin page' }),
+      h('a', { class: 'btn', href: ex('tx', sig), target: '_blank', rel: 'noopener', text: 'View launch ↗' }),
+      h('a', { class: 'btn', href: ex('tx', splitSig), target: '_blank', rel: 'noopener', text: 'View fee split ↗' }))));
+}
+
+// The coin exists but the split did not land. Until it does, the coin is not on the Janus board.
+function showRetry(mint, owner, shares, meta, sig) {
+  log('The coin was created, but the fee split did not save. Finish setup to list it on Janus.', 'bad');
+  const btn = h('button', { class: 'btn primary', type: 'button', text: 'Finish setup' });
+  btn.addEventListener('click', async () => {
+    btn.disabled = true; btn.textContent = 'Confirm in wallet…';
+    try {
+      const tx = await splitTx(mint, owner, shares);
+      const { blockhash, lastValidBlockHeight } = await st.conn.getLatestBlockhash('confirmed');
+      tx.feePayer = owner; tx.recentBlockhash = blockhash;
+      const [signed] = await solWallet.signAll([tx]);
+      btn.textContent = 'Saving…';
+      showDone(mint, meta, sig, await sendOk(signed, blockhash, lastValidBlockHeight));
+    } catch (e) { console.error(e); log(solRefusal(e).replace('The trade did not go through. Nothing was traded.', 'The fee split did not save.'), 'bad'); btn.disabled = false; btn.textContent = 'Finish setup'; }
+  });
+  $('success').replaceChildren(h('div', { class: 'success' }, h('h3', { text: `$${meta.symbol} needs one more step` }),
+    h('p', { class: 'note', text: `Mint ${mint.toBase58()}. Lock the fee split to list it on the Janus board.` }),
+    h('div', { class: 'acts' }, btn, h('a', { class: 'btn', href: ex('tx', sig), target: '_blank', rel: 'noopener', text: 'View launch ↗' }))));
 }
 
 const toDataUrl = (file) => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(file); });

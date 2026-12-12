@@ -10,7 +10,7 @@
 <title>Janus · Pick a side</title>
 <meta name="description" content="Janus is a launchpad on Solana where every coin joins the Bulls or the Bears.">
 <meta property="og:title" content="Janus · Pick a side">
-<meta property="og:description" content="Launch a coin on Solana in one transaction. Every coin joins the Bulls or the Bears.">
+<meta property="og:description" content="Launch a coin on Solana in one approval. Every coin joins the Bulls or the Bears.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -20,7 +20,7 @@
     <div class="wrap hero-body">
       <span class="kicker" id="netflag"><i>▲</i>Live on Solana</span>
       <h1>Pick a <span class="b">side.</span></h1>
-      <p class="lede">Launch a coin in one transaction. Join the Bulls or the Bears, and pair it with SOL, USDC or a real stock like Tesla or Nvidia.</p>
+      <p class="lede">Launch a coin in one approval. Join the Bulls or the Bears, and share its fees: 60% to you, 30% to buying back your coin.</p>
       <div class="hero-acts">
         <a class="btn lg" href="/launch?side=bull"><span>▲ Launch a Bull</span><i class="arr">→</i></a>
         <a class="btn lg bear" href="/launch?side=bear"><span>Launch a Bear ▼</span><i class="arr">→</i></a>
@@ -91,7 +91,7 @@
             <div class="pcell" data-col="bear"><div class="col-head bear-t"><h3>Bears ▼</h3><span class="muted" id="bear-n"></span></div><div id="list-bear"></div></div>
           </div>
           <div class="pcell" id="grad-cell">
-            <div class="col-head"><h3>Closest to <em>graduation</em></h3><span class="muted">When a curve fills, its coin moves to a locked Meteora pool</span></div>
+            <div class="col-head"><h3>Closest to <em>graduation</em></h3><span class="muted">When a curve fills, its coin moves to a pool with locked liquidity</span></div>
             <div class="mgrid" id="list-grad"><p class="muted fs-14" style="padding:14px 2px">Loading…</p></div>
             <p class="mfoot"><a href="/explore">See every coin →</a><a href="/launch">Pick a side and launch your own →</a></p>
           </div>
@@ -102,11 +102,11 @@
 
   <section class="section tight">
     <div class="wrap reveal">
-      <div class="section-head"><div><p class="eyebrow">How it works</p><h2>One transaction. <em>Two faces.</em></h2></div></div>
+      <div class="section-head"><div><p class="eyebrow">How it works</p><h2>One approval. <em>Two faces.</em></h2></div></div>
       <div class="steps">
         <div class="step"><div class="n">01 / Side</div><h3>Choose a side</h3><p>Every coin joins the Bulls or the Bears, written on the coin for good. A Bear is a team, not a short.</p></div>
-        <div class="step"><div class="n">02 / Pair</div><h3>Pick a pair</h3><p>SOL, USDC, or a real stock, from Tesla and Nvidia to the S&amp;P 500. Your fees are paid in the asset you pick.</p></div>
-        <div class="step"><div class="n">03 / Fees</div><h3>Share the fees</h3><p>Trading fees split 60% to you, 30% to buying back and burning your coin, and 10% to Janus. When the curve fills, liquidity moves to Meteora and is locked for good.</p></div>
+        <div class="step"><div class="n">02 / Launch</div><h3>Launch it</h3><p>Name it, add an image and links. Every coin has 1B supply and starts on a bonding curve paired with SOL.</p></div>
+        <div class="step"><div class="n">03 / Fees</div><h3>Share the fees</h3><p>Your coin’s creator fee splits 60% to you, 30% to buying back and burning your coin, and 10% to Janus, locked on chain at launch. When the curve fills, liquidity is locked for good.</p></div>
       </div>
     </div>
   </section>
@@ -114,11 +114,11 @@
   <section class="section tight" style="padding-top:20px">
     <div class="wrap reveal" id="open-ground">
       <div class="ground">
-        <div class="ground-num"><b id="stock-n">392</b><span>stocks you can pair with</span></div>
+        <div class="ground-num"><b id="stock-n">392</b><span>tokenized stocks on Solana</span></div>
         <div>
-          <p class="eyebrow">Stock pairs</p>
-          <h2>Pair a coin with <em>a real stock.</em></h2>
-          <p class="lede">Tokenized stocks trade on Solana as xStocks, and Meteora accepts every one of them as a pair. Fees on a stock-paired coin are paid in that stock. Janus opens with the most traded.</p>
+          <p class="eyebrow">Stocks on Solana</p>
+          <h2>Real stocks, <em>on chain.</em></h2>
+          <p class="lede">Tokenized stocks trade on Solana as xStocks, around the clock. They are the assets Side Treasuries will hold: a Bull coin’s fees buying the stock it believes in.</p>
           <p class="note" id="stock-note"></p>
         </div>
       </div>
@@ -135,6 +135,6 @@
     </div>
   </section>
 </main>
-<script type="module" src="app/home.js?v=1"></script>
+<script type="module" src="app/home.js?v=2"></script>
 </body>
 </html>

@@ -1,14 +1,14 @@
 # Janus
 
-**Pick a side.** Janus is a launchpad on **Solana** where every coin joins the Bulls or the Bears. Coins launch on Meteora's Dynamic Bonding Curve through Janus's own config keys: no custom programs, no custody.
+**Pick a side.** Janus is a launchpad on **Solana** where every coin joins the Bulls or the Bears. Coins launch on Pump.fun's open bonding-curve program (`@pump-fun/pump-sdk`): no custom programs, no custody.
 
-- **Bulls** fit pairs with real stocks. Meteora accepts all 392 xStocks as pairs (each has a DBC token badge, list in `src/sol/xstocks.json`); Janus opens with the most traded, one config per pair.
+- **Bulls** and **Bears** both trade against SOL. Every coin has 1B supply (6 decimals).
 - **Bears** are a team and a rivalry. A Bear coin is a game, not a short, a hedge or an inverse position.
 - The side is written into the coin's metadata (an attribute and a `Side: Bull|Bear · launched on Janus` line), so Janus indexes it from chain.
-- Trading fees, after Meteora's 20% cut, split on chain **creator 60% · Janus 40%**. Janus spends 30 of its 40 points buying back and burning that coin.
-- When the curve fills, liquidity graduates to a Meteora DAMM v2 pool and is locked for good.
+- Each coin's **creator fee** is split by a pump-fees sharing config written in the launch and locked (`adminRevoked`): **Janus 10% · buyback-and-burn 30% · creator 60%**. Janus is listed first, so the board finds every Janus coin with one `getProgramAccounts` filter at byte 80 (`janus`/`burn` wallets in `site/sol.json`). Anyone can pay out a coin's waiting fees.
+- When the curve fills (about 85 SOL), liquidity moves to a pool and is locked; the creator fee keeps flowing with the same split.
 
-> Status: **Solana devnet preview** (`site/sol.json`). Mainnet needs the SOL, USDC and stock config keys, a dedicated RPC, and the fee and graduation levels. Nothing here is financial advice.
+> Status: **Solana devnet preview** (`site/sol.json`). Mainnet needs Janus's real fee and burn wallets, a dedicated RPC, and a buyback-and-burn runner for the 30% share. `scripts/sol-devnet-pump.mjs <keysDir>` proves launch, trades and the 10/30/60 payout on devnet. Nothing here is financial advice.
 
 ## Pages
 

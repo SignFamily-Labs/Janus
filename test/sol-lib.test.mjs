@@ -1,18 +1,27 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { QUOTES, quoteFor, isPubkey, dbcFeeShares, buildMetadata, parseSide, walletLinks, cleanSymbol } from '../src/sol/sol-lib.mjs';
+import { isPubkey, janusShares, janusCreator, SHARE_OFFSET, buildMetadata, parseSide, walletLinks, cleanSymbol } from '../src/sol/sol-lib.mjs';
 
-test('every quote mint is a valid address, and stock mints are Token-2022 with 8 decimals', () => {
-  for (const net of Object.keys(QUOTES)) for (const q of QUOTES[net]) assert.ok(isPubkey(q.mint), q.key);
-  for (const q of QUOTES.mainnet.filter((x) => x.group === 'stock')) { assert.equal(q.token2022, true); assert.equal(q.decimals, 8); }
-  assert.equal(quoteFor('mainnet', 'TSLAx').mint, 'XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB');
-  assert.equal(quoteFor('devnet', 'TSLAx'), null);
+const J = '6CJUynQY2AEJ9WsqJKETXNb2pdQcDW1rHSdyBoQ5jqQL', B = '7UxHbttyfpkqCrwxwFjrV2eyUmt9Nnoy1H8kBKMUaPE5', C = '2EZpuu4fL1hVbRRVT2bbPusdYPzwb8CDTqJ7M2ZiUgQh';
+
+test('the split is Janus first at 10%, burn 30%, creator 60%, adding to 100%', () => {
+  const s = janusShares({ janus: J, burn: B, creator: C });
+  assert.deepEqual(s.map((x) => [x.address, x.shareBps]), [[J, 1000], [B, 3000], [C, 6000]]);
+  assert.equal(s.reduce((n, x) => n + x.shareBps, 0), 10000);
+  assert.throws(() => janusShares({ janus: J, burn: B, creator: J }), /Creator/);
+  assert.throws(() => janusShares({ janus: J, burn: 'nope', creator: C }), /addresses/);
+  assert.equal(SHARE_OFFSET, 8 + 3 + 32 + 32 + 1 + 4);
+  assert.ok(isPubkey(J));
 });
 
-test('fee split maps to Meteora partner and creator shares', () => {
-  assert.deepEqual(dbcFeeShares(), { creatorPct: 60, partnerPct: 40 });
-  assert.throws(() => dbcFeeShares({ janus: 500, creator: 6500, holders: 3000 }), /below/);
-  assert.throws(() => dbcFeeShares({ janus: 1000, creator: 6000, holders: 2000 }), /10,000/);
+test('only an exact, locked Janus split counts as a Janus coin', () => {
+  const ok = { adminRevoked: true, shareholders: janusShares({ janus: J, burn: B, creator: C }) };
+  assert.equal(janusCreator(ok, { janus: J, burn: B }), C);
+  assert.equal(janusCreator({ ...ok, adminRevoked: false }, { janus: J, burn: B }), null);
+  const cheap = { adminRevoked: true, shareholders: [{ address: J, shareBps: 100 }, { address: B, shareBps: 3000 }, { address: C, shareBps: 6900 }] };
+  assert.equal(janusCreator(cheap, { janus: J, burn: B }), null);
+  const noBurn = { adminRevoked: true, shareholders: [{ address: J, shareBps: 1000 }, { address: C, shareBps: 3000 }, { address: C, shareBps: 6000 }] };
+  assert.equal(janusCreator(noBurn, { janus: J, burn: B }), null);
 });
 
 test('metadata carries the side, and the side reads back', () => {

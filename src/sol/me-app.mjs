@@ -1,10 +1,10 @@
 // My coins on Solana: the coins this wallet launched (with creator fees to claim) and the Janus coins it holds.
-import BN from 'bn.js';
-import { PublicKey } from '@solana/web3.js';
+import { PublicKey, Transaction } from '@solana/web3.js';
+import { creatorVaultPda } from '@pump-fun/pump-sdk';
 import { TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID } from '@solana/spl-token';
 import { page } from './page.mjs';
 import { h, $ } from '../../site/js/common.js';
-import { solRefusal } from './sol-lib.mjs';
+import { solRefusal, DEFAULT_SPLIT } from './sol-lib.mjs';
 import { solWallet } from './wallet.mjs';
 import { solConnect, notice } from './header.mjs';
 import { solContext, janusCoins, coinHref, solAvatar, sideBadge, fmtSol, fmtPct } from './board.mjs';
@@ -35,7 +35,7 @@ async function render() {
   const { conn } = await solContext();
   const owner = new PublicKey(a);
   const [coins, held] = await Promise.all([janusCoins({ fresh: true }), heldBalances(conn, owner)]);
-  const mine = coins.filter((c) => c.creator === a);
+  const mine = await withFees(conn, coins.filter((c) => c.creator === a));
   const holdings = coins.filter((c) => (held.get(c.mint) ?? 0) > 0).map((c) => ({ ...c, bal: held.get(c.mint), value: held.get(c.mint) * c.price }));
   const toClaim = mine.reduce((n, c) => n + c.creatorFee, 0);
 
@@ -44,10 +44,10 @@ async function render() {
       h('div', { class: 'metric' }, h('b', { text: String(mine.length) }), h('span', { text: 'Coins you launched' })),
       h('div', { class: 'metric' }, h('b', { text: String(holdings.length) }), h('span', { text: 'Janus coins you hold' })),
       h('div', { class: 'metric' }, h('b', { text: fmtSol(holdings.reduce((n, x) => n + x.value, 0)) }), h('span', { text: 'Holdings value' })),
-      h('div', { class: 'metric' }, h('b', { text: fmtSol(toClaim) }), h('span', { text: 'Creator fees to claim' }))),
+      h('div', { class: 'metric' }, h('b', { text: fmtSol(toClaim) }), h('span', { text: 'Your fees waiting' }))),
     h('h2', { style: 'font-size:var(--fs-40);margin-bottom:20px', text: 'Launched on Janus' }),
-    mine.length ? table([['Coin'], ['Side'], ['Market cap', 1], ['To graduation', 1], ['Fees to claim', 1], ['']], mine.map((c) => {
-      const btn = h('button', { class: 'btn', type: 'button', text: 'Claim', disabled: c.creatorFee <= 0 ? true : null });
+    mine.length ? table([['Coin'], ['Side'], ['Market cap', 1], ['To graduation', 1], ['Your fees waiting', 1], ['']], mine.map((c) => {
+      const btn = h('button', { class: 'btn', type: 'button', text: 'Pay out', disabled: c.creatorFee <= 0 ? true : null });
       btn.addEventListener('click', () => claim(c, btn));
       return h('tr', {}, coinCell(c), h('td', {}, sideBadge(c.side)), h('td', { class: 'n', text: fmtSol(c.mcap) }), h('td', { class: 'n', text: fmtPct(c.progress) }), h('td', { class: 'n', text: fmtSol(c.creatorFee) }), h('td', { class: 'n' }, btn));
     })) : h('div', { class: 'empty' }, h('h3', { text: 'Nothing launched yet' }), h('p', { text: 'Pick a side and launch your first coin.' }), h('a', { class: 'btn primary', href: '/launch', text: 'Launch a coin' })),
@@ -55,32 +55,45 @@ async function render() {
     holdings.length ? table([['Coin'], ['Side'], ['Balance', 1], ['Value', 1]], holdings.map((x) => h('tr', {}, coinCell(x), h('td', {}, sideBadge(x.side)),
       h('td', { class: 'n', text: x.bal.toLocaleString('en-US', { maximumFractionDigits: 2 }) }), h('td', { class: 'n', text: fmtSol(x.value) }))))
       : h('div', { class: 'empty' }, h('p', { style: 'margin:0', text: 'This wallet holds no Janus coins.' })),
-    h('p', { class: 'note', style: 'margin-top:14px', text: 'Read live from Solana for this address. Values are at the current curve price. Janus only asks your wallet to sign when you press Claim.' }),
+    h('p', { class: 'note', style: 'margin-top:14px', text: 'Read live from Solana for this address. Values are at the current curve price. Pay out sends each coin’s waiting fees to all three wallets at once: 60% to you, 30% to buyback and burn, 10% to Janus. Janus only asks your wallet to sign when you press it.' }),
   );
 }
 
-// Claim this coin's creator share of trading fees, paid in SOL to the creator's wallet.
+// Creator fees collect in the coin's creator vault (owned by its sharing config). Your part is 60% of what is
+// there above the vault's rent floor.
+const RENT_FLOOR = 890_880;
+async function withFees(conn, coins) {
+  if (!coins.length) return coins;
+  const vaults = coins.map((c) => creatorVaultPda(new PublicKey(c.sharingConfig)));
+  const accs = await conn.getMultipleAccountsInfo(vaults);
+  return coins.map((c, i) => {
+    const waiting = Math.max(0, (accs[i]?.lamports ?? 0) - RENT_FLOOR) / 1e9;
+    return { ...c, feesWaiting: waiting, creatorFee: (waiting * DEFAULT_SPLIT.creator) / 10000 };
+  });
+}
+
+// Pay out one coin's waiting creator fees to its three shareholders. Anyone may send this; the split is fixed.
 async function claim(c, btn) {
-  const { conn, client } = await solContext();
+  const { conn, sdk, cfg } = await solContext();
   btn.disabled = true; btn.textContent = 'Confirm in wallet…';
   try {
     const owner = new PublicKey(solWallet.account);
-    const tx = await client.creator.claimCreatorTradingFee({ creator: owner, payer: owner, pool: new PublicKey(c.pool), maxBaseAmount: new BN(c.creatorBaseFee), maxQuoteAmount: new BN(c.creatorQuoteFee) });
+    const res = await sdk.buildDistributeCreatorFeesInstructions(new PublicKey(c.mint), { payer: owner });
+    const tx = new Transaction().add(...res.instructions);
     tx.feePayer = owner;
     const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash('confirmed');
     tx.recentBlockhash = blockhash;
     const [signed] = await solWallet.signAll([tx]);
-    btn.textContent = 'Claiming…';
+    btn.textContent = 'Paying out…';
     const sig = await conn.sendRawTransaction(signed.serialize());
-    const res = await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
-    if (res.value.err) throw new Error('custom program error: ' + JSON.stringify(res.value.err));
-    const { cfg } = await solContext();
-    notice([`Claimed ${fmtSol(c.creatorFee)} from $${c.symbol}. `, h('a', { href: `${cfg.explorer}/tx/${sig}${cfg.net === 'devnet' ? '?cluster=devnet' : ''}`, target: '_blank', rel: 'noopener noreferrer', text: 'View transaction ↗' })], 'ok');
+    const out = await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
+    if (out.value.err) throw new Error('custom program error: ' + JSON.stringify(out.value.err));
+    notice([`Paid out $${c.symbol}'s fees: about ${fmtSol(c.creatorFee)} to you. `, h('a', { href: `${cfg.explorer}/tx/${sig}${cfg.net === 'devnet' ? '?cluster=devnet' : ''}`, target: '_blank', rel: 'noopener noreferrer', text: 'View transaction ↗' })], 'ok');
     await render();
   } catch (e) {
     console.error(e);
-    notice(solRefusal(e).replace('The trade did not go through. Nothing was traded.', 'The claim did not go through.'), 'bad');
-    btn.disabled = false; btn.textContent = 'Claim';
+    notice(solRefusal(e).replace('The trade did not go through. Nothing was traded.', 'The payout did not go through. Small amounts may be below the minimum; try again after more trading.'), 'bad');
+    btn.disabled = false; btn.textContent = 'Pay out';
   }
 }
 

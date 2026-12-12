@@ -11,7 +11,7 @@ const st = { sort: 'mcap', coins: [], firsts: {} };
 function tile(c) {
   return h('a', { class: 'tile ' + c.side, href: coinHref(c) },
     h('div', { class: 'tile-top' }, solAvatar(c, 48), h('div', { class: 'nm' }, h('b', { text: c.symbol }), h('small', { text: c.name })),
-      st.firsts[c.side]?.pool === c.pool ? h('span', { class: 'badge ' + c.side, text: 'Founder' }) : null, h('span', { class: 'pill', text: 'SOL' })),
+      st.firsts[c.side]?.mint === c.mint ? h('span', { class: 'badge ' + c.side, text: 'Founder' }) : null, h('span', { class: 'pill', text: 'SOL' })),
     h('div', { class: 'tile-fig' }, h('b', { text: fmtSol(c.mcap) }), h('span', { text: c.graduated ? 'Graduated' : fmtPct(c.progress) + ' to graduation' })),
     h('div', { class: 'tile-meta' }, h('span', { text: fmtSol(c.raised) + ' in the curve' }), c.launchedAt ? h('span', { text: fmt.ago(c.launchedAt) }) : null));
 }
@@ -41,7 +41,7 @@ const LISTS = [
   { k: 'trending', l: 'Trending', src: 'Holders', note: 'Jupiter’s top trending coins over the last hour, stablecoins and stocks left out.' },
   { k: 'boosted', l: 'Hot on DexScreener', src: 'Boosts', note: 'The most boosted Solana coins on DexScreener. Boosts are paid promotion, not a signal of quality.' },
   { k: 'fresh', l: 'Just launched', src: 'Age · holders', note: 'The newest Solana coins with an image and a few holders, from across Solana. Most new coins go to zero.' },
-  { k: 'stocks', l: 'xStocks', src: 'Ticker', note: 'Tokenized stocks on Solana, most traded first. Meteora accepts every one as a pair; Janus opens with the most traded.' },
+  { k: 'stocks', l: 'xStocks', src: 'Ticker', note: 'Tokenized stocks on Solana, most traded first.' },
 ];
 const mt = { tab: q.get('tab') === 'market' ? 'market' : 'janus', list: LISTS.some((x) => x.k === q.get('list')) ? q.get('list') : 'trending', data: null };
 function srcCell(t) {

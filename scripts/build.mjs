@@ -1,4 +1,4 @@
-// Bundles one script per page into site/app/. Shared code (web3.js, the Meteora SDK) is split into
+// Bundles one script per page into site/app/. Shared code (web3.js, the Pump.fun SDK) is split into
 // common chunks, so it downloads once and is cached across pages.
 // The Elysium version of Janus is hidden for now: its sources stay in src/ (and tested), the site
 // as it last ran is tagged elysium-final, and nothing of it is built or served.
@@ -22,6 +22,7 @@ await build({
   minify: true,
   target: 'es2022',
   platform: 'browser',
+  inject: ['src/sol/buffer-inject.mjs'],
   define: { global: 'globalThis', 'process.env.NODE_ENV': '"production"' },
   outdir: 'site/app',
   chunkNames: 'chunk-[hash]',

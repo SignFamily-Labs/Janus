@@ -1,1 +1,1 @@
-{"net":"devnet","rpc":"https://api.devnet.solana.com","explorer":"https://explorer.solana.com","upload":"/api/sol/upload","configs":{"SOL":"3e6N3SqrZDnxEpEefgfWM29vc9wQL4Zr6LKy2EjBve4v"},"feeBps":100}
+{"net":"devnet","rpc":"https://api.devnet.solana.com","explorer":"https://explorer.solana.com","upload":"/api/sol/upload","janus":"6CJUynQY2AEJ9WsqJKETXNb2pdQcDW1rHSdyBoQ5jqQL","burn":"7UxHbttyfpkqCrwxwFjrV2eyUmt9Nnoy1H8kBKMUaPE5"}

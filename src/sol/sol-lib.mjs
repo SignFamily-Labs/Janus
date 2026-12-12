@@ -1,5 +1,6 @@
 // Pure helpers for Janus on Solana. No network, no wallet: easy to test.
-// Launches run on Meteora's Dynamic Bonding Curve (DBC); Janus owns one config key per pair.
+// Coins launch on Pump.fun's bonding-curve program. Janus takes its share through the coin's creator-fee
+// sharing config, set in the launch and locked for good.
 
 const B58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 export const isPubkey = (s) => typeof s === 'string' && B58.test(s);
@@ -7,34 +8,53 @@ export const isPubkey = (s) => typeof s === 'string' && B58.test(s);
 export const SIDES = ['bull', 'bear'];
 export const SIDE_LABEL = { bull: 'Bull', bear: 'Bear' };
 
-// Pairs a coin can launch against. Mainnet mints; the devnet list swaps stocks for test mints.
-// xStocks are Backed's Token-2022 mints (8 decimals). Checked against two independent listings
-// (Bitquery's xStocks docs and a Nolus listing PR), 2026-12-10. Match the whole address, never the "Xs" prefix.
-export const QUOTES = {
-  mainnet: [
-    { key: 'SOL', name: 'SOL', group: 'crypto', mint: 'So11111111111111111111111111111111111111112', decimals: 9, token2022: false },
-    { key: 'USDC', name: 'USDC', group: 'crypto', mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', decimals: 6, token2022: false },
-    { key: 'TSLAx', name: 'Tesla', group: 'stock', mint: 'XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB', decimals: 8, token2022: true },
-    { key: 'NVDAx', name: 'NVIDIA', group: 'stock', mint: 'Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh', decimals: 8, token2022: true },
-    { key: 'SPYx', name: 'S&P 500', group: 'stock', mint: 'XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W', decimals: 8, token2022: true },
-  ],
-  devnet: [
-    { key: 'SOL', name: 'SOL', group: 'crypto', mint: 'So11111111111111111111111111111111111111112', decimals: 9, token2022: false },
-  ],
-};
-export const quoteFor = (net, key) => QUOTES[net]?.find((q) => q.key === key) ?? null;
-
-// Fee split of the creator-side trading fees, in shares of 10,000 (approved 2026-12-09, carried to Solana in note 32).
+// Split of each coin's creator fee, in shares of 10,000 (approved 2026-12-09, kept for Pump.fun 2026-12-12).
 export const DEFAULT_SPLIT = { janus: 1000, creator: 6000, holders: 3000 };
 
-// DBC pays fees to two parties: the partner (Janus) and the creator. Janus's partner slot carries its own 10%
-// plus the 30% holder share, which Janus routes to buyback-and-burn of that coin (Classic and Stock coins).
-// So the on-chain creator share is 60%, partner 40%.
-export function dbcFeeShares(split = DEFAULT_SPLIT) {
-  const sum = split.janus + split.creator + split.holders;
-  if (sum !== 10000) throw new Error(`Split must add up to 10,000, got ${sum}`);
-  if (split.janus < DEFAULT_SPLIT.janus) throw new Error('Janus slot below the disclosed default');
-  return { creatorPct: split.creator / 100, partnerPct: (split.janus + split.holders) / 100 };
+// The on-chain shareholder list. Janus goes FIRST, so its address sits at a fixed byte offset in every
+// sharing config and the board can find all Janus coins with one filtered scan.
+export function janusShares({ janus, burn, creator }) {
+  if (![janus, burn, creator].every(isPubkey)) throw new Error('Fee wallets must be Solana addresses');
+  if (new Set([janus, burn, creator]).size !== 3) throw new Error('Creator wallet cannot be a Janus fee wallet');
+  return [
+    { address: janus, shareBps: DEFAULT_SPLIT.janus },
+    { address: burn, shareBps: DEFAULT_SPLIT.holders },
+    { address: creator, shareBps: DEFAULT_SPLIT.creator },
+  ];
+}
+
+// Sharing-config layout (pump-fees program): 8 discriminator, bump, version, status, mint(32) at 11,
+// admin(32) at 43, adminRevoked at 75, vec length (u32) at 76, then shareholders (32-byte address + u16 bps).
+export const SHARE_OFFSET = 80;
+
+// A coin counts as a Janus coin only if its split is exactly Janus/burn/creator at 10/30/60 and locked.
+// Returns the creator's address, or null.
+export function janusCreator(cfg, { janus, burn }) {
+  const sh = cfg?.shareholders ?? [];
+  const addr = (x) => (typeof x.address === 'string' ? x.address : x.address?.toBase58?.());
+  if (!cfg?.adminRevoked || sh.length !== 3) return null;
+  const [a, b, c] = sh;
+  if (addr(a) !== janus || a.shareBps !== DEFAULT_SPLIT.janus) return null;
+  if (addr(b) !== burn || b.shareBps !== DEFAULT_SPLIT.holders) return null;
+  if (c.shareBps !== DEFAULT_SPLIT.creator) return null;
+  return addr(c);
+}
+
+// Curve math from a decoded bonding curve and the program's global settings (all integer strings or BN).
+// Coins have 6 decimals; SOL has 9.
+export function curveStats(curve, global) {
+  const n = (x) => Number(String(x ?? 0));
+  const vSol = n(curve.virtualQuoteReserves ?? curve.virtualSolReserves), vTok = n(curve.virtualTokenReserves);
+  const price = vTok ? (vSol / 1e9) / (vTok / 1e6) : 0; // SOL per whole token
+  const supply = n(curve.tokenTotalSupply) / 1e6;
+  // A curve's own starting SOL reserve when it records one; else the program's SOL default. (Global's
+  // initialVirtualQuoteReserves is for token-quoted curves, not SOL.)
+  const s0 = n(curve.initialVirtualQuoteReserves) || n(global.initialVirtualSolReserves);
+  const t0 = n(global.initialVirtualTokenReserves), r0 = n(global.initialRealTokenReserves);
+  const goal = t0 > r0 ? ((s0 * t0) / (t0 - r0) - s0) / 1e9 : 0; // SOL it takes to buy every curve token
+  const left = n(curve.realTokenReserves);
+  const progress = curve.complete ? 1 : r0 ? Math.max(0, Math.min(1, 1 - left / r0)) : 0;
+  return { price, supply, mcap: price * supply, raised: n(curve.realQuoteReserves ?? curve.realSolReserves) / 1e9, goal, progress, graduated: !!curve.complete };
 }
 
 // The side is written into the token's metadata JSON (an attribute, plus a plain line in the description),
@@ -84,20 +104,6 @@ export function walletLinks(url) {
 
 // --- Trading helpers (coin page) ---
 
-// Spot price in quote per whole token, from the pool's Q64.64 square-root price.
-export function priceFromSqrt(sqrtPrice, baseDecimals, quoteDecimals) {
-  const r = Number(BigInt(String(sqrtPrice))) / 2 ** 64;
-  return r * r * 10 ** (baseDecimals - quoteDecimals);
-}
-
-// Who gets what from one trade's fee, from a Meteora quote (tradingFee = creator + partner, protocolFee = Meteora).
-// creatorPct is the config's creatorTradingFeePercentage; Janus's partner slot holds its 10% and the 30% burn share.
-export function tradeFees(quote, creatorPct) {
-  const trading = BigInt(String(quote?.tradingFee ?? 0)), meteora = BigInt(String(quote?.protocolFee ?? 0));
-  const creator = (trading * BigInt(creatorPct)) / 100n;
-  return { total: trading + meteora, meteora, creator, janus: trading - creator };
-}
-
 // SOL kept back when someone presses Max on a buy: network fees plus rent for a new token account.
 export const SOL_RESERVE = 10_000_000n; // 0.01 SOL
 
@@ -106,8 +112,8 @@ export function solRefusal(err) {
   const m = String(err?.message ?? err ?? '') + ' ' + String(err?.logs?.join?.(' ') ?? '');
   if (err?.code === 4001 || /reject|denied|cancel/i.test(m)) return 'You cancelled in your wallet. Nothing was sent.';
   if (/insufficient lamports|insufficient funds|no record of a prior credit|0x1\b/i.test(m)) return 'Not enough SOL to cover this and the network fee.';
-  if (/slippage|ExceededSlippage|0x1772\b/i.test(m)) return 'The price moved past your slippage limit. Nothing was traded. Try again or raise slippage.';
+  if (/slippage|TooMuchSolRequired|TooLittleSolReceived|ExceededSlippage|0x1772\b|0x1773\b/i.test(m)) return 'The price moved past your slippage limit. Nothing was traded. Try again or raise slippage.';
   if (/blockhash|expired|block height exceeded/i.test(m)) return 'The trade took too long and expired. Nothing was traded. Try again.';
-  if (/PoolIsCompleted|0x177d\b|migrat/i.test(m)) return 'This coin has graduated. Its bonding curve is closed.';
+  if (/BondingCurveComplete|0x1775\b|migrat/i.test(m)) return 'This coin has graduated. Its bonding curve is closed.';
   return 'The trade did not go through. Nothing was traded. Try again.';
 }

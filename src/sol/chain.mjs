@@ -1,5 +1,5 @@
 // Reads Janus coins from Solana: Metaplex metadata, the metadata JSON (image, side), pool state.
-// Shared by the launch page list and the coin page.
+// Shared by the board and the coin page.
 import { PublicKey } from '@solana/web3.js';
 import { parseSide } from './sol-lib.mjs';
 
@@ -28,11 +28,16 @@ export function safeImage(src) {
 }
 
 // Name, symbol, side, image and description for a list of mints, in one batch of account reads.
+// Coins made by create_v2 are Token-2022 mints carrying their own metadata; older mints use Metaplex.
 export async function coinInfos(conn, mints) {
-  const infos = await conn.getMultipleAccountsInfo(mints.map(metadataPda));
+  const parsed = (await conn.getMultipleParsedAccounts(mints)).value;
+  const t22 = (i) => parsed[i]?.data?.parsed?.info?.extensions?.find?.((e) => e.extension === 'tokenMetadata')?.state ?? null;
+  const legacy = mints.filter((_, i) => !t22(i));
+  const mp = legacy.length ? await conn.getMultipleAccountsInfo(legacy.map(metadataPda)) : [];
+  const mpBy = new Map(legacy.map((m, j) => [m.toBase58(), mp[j] ? readMetaplex(mp[j].data) : null]));
   return Promise.all(mints.map(async (m, i) => {
-    const base = infos[i] ? readMetaplex(infos[i].data) : { name: '?', symbol: '?', uri: '' };
+    const base = t22(i) ?? mpBy.get(m.toBase58()) ?? { name: '?', symbol: '?', uri: '' };
     const meta = base.uri ? await fetchMeta(base.uri) : null;
-    return { ...base, mint: m.toBase58(), side: parseSide(meta), image: safeImage(meta?.image), description: meta?.description ?? '', meta };
+    return { name: base.name, symbol: base.symbol, uri: base.uri, mint: m.toBase58(), side: parseSide(meta), image: safeImage(meta?.image), description: meta?.description ?? '', meta };
   }));
 }
