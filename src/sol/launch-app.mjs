@@ -11,7 +11,7 @@ import { coinFace } from '../../site/js/coin-mark.js';
 import { SOCIAL_ICONS } from '../../site/js/social-icons.js';
 import { cleanSocial } from '../launch-lib.mjs';
 import { buildMetadata, SIDE_LABEL, solRefusal, janusShares, DEFAULT_SPLIT, curveStats } from './sol-lib.mjs';
-import { sideBadge, solContext, pumpGlobal, sendAndConfirm } from './board.mjs';
+import { sideBadge, solContext, pumpGlobal, sendAndConfirm, latestBlockhash, errDetail } from './board.mjs';
 import { solWallet } from './wallet.mjs';
 import { solConnect } from './header.mjs';
 
@@ -158,7 +158,7 @@ async function onLaunch() {
     // We set the priority fee ourselves, so wallets have no reason to edit the transaction.
     const budget = [ComputeBudgetProgram.setComputeUnitLimit({ units: fb.lamports ? 400_000 : 300_000 }), ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_MICROLAMPORTS })];
     const split = await splitTx(mint.publicKey, owner, shares);
-    const { blockhash, lastValidBlockHeight } = await st.conn.getLatestBlockhash('confirmed');
+    const bh = await latestBlockhash(st.conn), { blockhash, lastValidBlockHeight } = bh;
     split.feePayer = owner; split.recentBlockhash = blockhash;
     // The launch refers to the accounts every launch shares through Janus's lookup table: without it a launch with a
     // first buy and a long name or link is over Solana's 1,232-byte limit.
@@ -174,10 +174,10 @@ async function onLaunch() {
     const signedCreate = ownCopy(walletCreate);
     if (signedCreate instanceof VersionedTransaction) signedCreate.sign([mint]); else signedCreate.partialSign(mint);
     log('Creating the coin…');
-    const sig = await sendOk(signedCreate, blockhash, lastValidBlockHeight);
+    const sig = await sendOk(signedCreate, bh);
     log('Locking the fee split…');
     let splitSig = null;
-    try { splitSig = await sendOk(signedSplit, blockhash, lastValidBlockHeight); }
+    try { splitSig = await sendOk(signedSplit, bh); }
     catch (e) { console.error(e); showRetry(mint.publicKey, owner, shares, meta, sig); return; }
     showDone(mint.publicKey, meta, sig, splitSig);
   } catch (e) {
@@ -185,15 +185,6 @@ async function onLaunch() {
     const known = /Image|Name|Symbol|side|upload/i.test(e.message);
     log(known ? e.message : [solRefusal(e).replace('trade', 'launch').replace('Nothing was traded', 'Nothing was launched'), errDetail(e)], 'bad');
   } finally { st.busy = false; refresh(); }
-}
-
-// The raw reason, small, under the plain message: enough to tell what went wrong when someone reports it.
-function errDetail(e) {
-  const logs = e?.logs ?? e?.transactionLogs ?? [];
-  const line = String(e?.message ?? e ?? '').split('\n').find((l) => l.trim() && !/^Simulation failed\.?$/.test(l.trim())) ?? '';
-  const prog = [].concat(logs).find((l) => /Error|failed/i.test(l)) ?? '';
-  const text = [line, prog].filter(Boolean).join(' · ').slice(0, 220);
-  return text ? h('small', { class: 'errwhy', text: 'Details: ' + text }) : '';
 }
 
 // The optional first buy: SOL typed in, tokens it buys on a fresh curve (fees included), and the share of supply.
@@ -230,8 +221,8 @@ async function splitTx(mint, owner, shares) {
     await PUMP_SDK.updateFeeShares({ authority: owner, mint, currentShareholders: [owner], newShareholders: shares, bondingCurveComplete: false }));
 }
 
-async function sendOk(signed, blockhash, lastValidBlockHeight) {
-  return (await sendAndConfirm(st.conn, signed, { blockhash, lastValidBlockHeight })).sig;
+async function sendOk(signed, bh) {
+  return (await sendAndConfirm(st.conn, signed, bh)).sig;
 }
 
 const ex = (kind, id) => `${st.cfg.explorer}/${kind}/${id}${st.cfg.net === 'devnet' ? '?cluster=devnet' : ''}`;
@@ -253,11 +244,11 @@ function showRetry(mint, owner, shares, meta, sig) {
     btn.disabled = true; btn.textContent = 'Confirm in wallet…';
     try {
       const tx = await splitTx(mint, owner, shares);
-      const { blockhash, lastValidBlockHeight } = await st.conn.getLatestBlockhash('confirmed');
+      const bh = await latestBlockhash(st.conn), { blockhash } = bh;
       tx.feePayer = owner; tx.recentBlockhash = blockhash;
       const [signed] = await solWallet.signAll([tx]);
       btn.textContent = 'Saving…';
-      showDone(mint, meta, sig, await sendOk(signed, blockhash, lastValidBlockHeight));
+      showDone(mint, meta, sig, await sendOk(signed, bh));
     } catch (e) { console.error(e); log(solRefusal(e).replace('The trade did not go through. Nothing was traded.', 'The fee split did not save.'), 'bad'); btn.disabled = false; btn.textContent = 'Finish setup'; }
   });
   $('success').replaceChildren(h('div', { class: 'success' }, h('h3', { text: `$${meta.symbol} needs one more step` }),

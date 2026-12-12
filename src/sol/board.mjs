@@ -18,9 +18,36 @@ export function rpcConnection(cfg, opts = 'confirmed') {
 
 // Send a signed transaction and wait for it, by asking the RPC every half-second (the public websocket can lag by
 // seconds). Re-sends every 2 s until it lands, which helps when the network is busy. Returns { sig, slot }.
-export async function sendAndConfirm(conn, signed, { blockhash, lastValidBlockHeight }) {
+// The time stamp (recent blockhash) a transaction is built on, with the slot it was read at: sending waits for a
+// server that has reached that slot, so a server running behind can't refuse it as unknown.
+export async function latestBlockhash(conn) {
+  const { value, context } = await conn.getLatestBlockhashAndContext('confirmed');
+  return { ...value, minContextSlot: context.slot };
+}
+
+// Plain words when a signed transaction runs out of time; approvedIn: seconds the wallet took.
+export function expiredText(approvedIn) {
+  return approvedIn > 40
+    ? `The approval took ${Math.round(approvedIn)} seconds, and a Solana transaction is only valid for about a minute. Nothing was sent through. Try again and approve right away.`
+    : null;
+}
+
+// The raw reason, small, under the plain message: enough to tell what went wrong when someone reports it.
+export function errDetail(e) {
+  const logs = e?.logs ?? e?.transactionLogs ?? [];
+  const line = String(e?.message ?? e ?? '').split('\n').find((l) => l.trim() && !/^Simulation failed\.?$/.test(l.trim())) ?? '';
+  const prog = [].concat(logs).find((l) => /Error|failed/i.test(l)) ?? '';
+  const text = [line, prog].filter(Boolean).join(' · ').slice(0, 220);
+  return text ? h('small', { class: 'errwhy', text: 'Details: ' + text }) : '';
+}
+
+export async function sendAndConfirm(conn, signed, { blockhash, lastValidBlockHeight, minContextSlot }) {
   const raw = signed.serialize();
-  const sig = await conn.sendRawTransaction(raw, { skipPreflight: false, maxRetries: 0 });
+  let sig;
+  for (let i = 0; ; i++) {
+    try { sig = await conn.sendRawTransaction(raw, { skipPreflight: false, maxRetries: 0, minContextSlot }); break; }
+    catch (e) { if (i >= 10 || !/context slot|Blockhash not found/i.test(e.message)) throw e; await new Promise((r) => setTimeout(r, 400)); }
+  }
   for (let i = 1; ; i++) {
     await new Promise((r) => setTimeout(r, 500));
     const { value: [s], context } = await conn.getSignatureStatuses([sig]);
