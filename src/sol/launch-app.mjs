@@ -168,7 +168,10 @@ async function onLaunch() {
       : Object.assign(new Transaction().add(...budget, ...createIxs), { feePayer: owner, recentBlockhash: blockhash });
     // The wallet signs first, then the new coin's key. Wallets such as Phantom may add a priority fee while
     // signing, which changes the transaction; a coin signature made before that would no longer match.
-    const [signedCreate, signedSplit] = await solWallet.signAll([create, split]);
+    const [walletCreate, signedSplit] = await solWallet.signAll([create, split]);
+    // Wallets hand back their own copy of the transaction (Phantom uses its own library), so rebuild it as ours
+    // from its bytes before adding the coin's signature. Keeps the wallet's signature and any edits it made.
+    const signedCreate = ownCopy(walletCreate);
     if (signedCreate instanceof VersionedTransaction) signedCreate.sign([mint]); else signedCreate.partialSign(mint);
     log('Creating the coin…');
     const sig = await sendOk(signedCreate, blockhash, lastValidBlockHeight);
@@ -205,6 +208,11 @@ function firstBuy() {
   const pct = Number((tokens * 1_000_000n) / BigInt(st.pump.tokenTotalSupply.toString())) / 10_000;
   if (pct > FIRST_BUY_MAX_PCT) return { lamports: 0n, err: `That buys ${+pct.toFixed(1)}% of the supply. Keep the first buy at ${FIRST_BUY_MAX_PCT}% or less.` };
   return { lamports, tokens, pct };
+}
+
+function ownCopy(tx) {
+  if ('version' in tx || tx instanceof VersionedTransaction) return VersionedTransaction.deserialize(tx.serialize());
+  return Transaction.from(tx.serialize({ requireAllSignatures: false, verifySignatures: false }));
 }
 
 const PRIORITY_MICROLAMPORTS = 50_000; // × 400k compute units ≈ 0.00002 SOL
