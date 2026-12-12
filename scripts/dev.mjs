@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { prepareUpload, MAX_BODY } from '../src/sol/upload-lib.mjs';
 import { buildMarket, getJson } from '../src/sol/market-lib.mjs';
+import { forwardRpc, originAllowed, upstreamFor, MAX_RPC_BODY } from '../src/sol/rpc-lib.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'site');
 const API = 'https://api.montramarkets.xyz';
@@ -47,6 +48,14 @@ http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     if (url.pathname.startsWith('/montra-api/')) return await proxy(req, res, url.pathname.slice('/montra-api'.length));
     if (url.pathname === '/api/sol/upload') return await solUpload(req, res);
+    if (url.pathname === '/api/sol/rpc') { // same checks as api/sol/rpc.js; SOL_RPC_URL from the shell, else public
+      if (req.method !== 'POST' || !originAllowed(req.headers.origin, req.headers.host)) { res.writeHead(403).end('forbidden'); return; }
+      const chunks = []; let size = 0;
+      for await (const c of req) { size += c.length; if (size > MAX_RPC_BODY) { res.writeHead(413).end('too large'); return; } chunks.push(c); }
+      const out = await forwardRpc(Buffer.concat(chunks).toString('utf8'), { upstream: upstreamFor(process.env, process.env.SOL_NET ?? 'devnet') });
+      if (out.status === 403) console.warn('rpc refused:', out.body);
+      res.writeHead(out.status, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(out.body); return;
+    }
     if (url.pathname === '/api/sol/market') { const now = Date.now(); if (!market || now - market.at > 60_000) market = { at: now, body: JSON.stringify(await buildMarket(getJson)) }; res.writeHead(200, { 'content-type': 'application/json' }).end(market.body); return; }
     let p = decodeURIComponent(url.pathname);
     if (p.endsWith('/')) p += 'index.html';

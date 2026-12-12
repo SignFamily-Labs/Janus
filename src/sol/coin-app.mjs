@@ -7,7 +7,7 @@ import { PUMP_SDK, bondingCurvePda, feeSharingConfigPda, getBuyTokenAmountFromSo
 import { h } from '../../site/js/common.js';
 import { parseAmount, formatAmount, minOut } from '../trade-lib.mjs';
 import { SIDE_LABEL, isPubkey, solRefusal, SOL_RESERVE, janusCreator, curveStats, DEFAULT_SPLIT } from './sol-lib.mjs';
-import { solContext, pumpGlobal } from './board.mjs';
+import { solContext, pumpGlobal, rpcConnection } from './board.mjs';
 import { coinInfos } from './chain.mjs';
 import { solWallet } from './wallet.mjs';
 import { solConnect } from './header.mjs';
@@ -131,7 +131,7 @@ function paintStats() {
 async function loadHolders() {
   try {
     // The public RPC rate-limits this call hard; ask once, don't retry.
-    const quick = new Connection(st.cfg.rpc, { commitment: 'confirmed', disableRetryOnRateLimit: true });
+    const quick = rpcConnection(st.cfg, { commitment: 'confirmed', disableRetryOnRateLimit: true });
     const big = (await quick.getTokenLargestAccounts(st.mint)).value.slice(0, 10);
     const curveOwner = st.curvePk.toBase58(), poolOwner = canonicalPumpPoolPda(st.mint).toBase58();
     const owners = await st.conn.getMultipleParsedAccounts(big.map((x) => x.address));

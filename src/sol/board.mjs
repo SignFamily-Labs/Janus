@@ -8,11 +8,19 @@ import { h } from '../../site/js/common.js';
 import { SIDE_LABEL, SHARE_OFFSET, janusCreator, curveStats } from './sol-lib.mjs';
 import { coinInfos } from './chain.mjs';
 
+// Reads and sends go through the site's own /api/sol/rpc (a private RPC whose key stays on the server);
+// live confirmations use the public websocket, since the site's functions can't hold one open.
+export function rpcConnection(cfg, opts = 'confirmed') {
+  const o = typeof opts === 'string' ? { commitment: opts } : opts;
+  if (!cfg.proxy) return new Connection(cfg.rpc, o);
+  return new Connection(new URL(cfg.proxy, location.origin).href, { ...o, wsEndpoint: cfg.rpc.replace(/^http/, 'ws') });
+}
+
 let ctx = null;
 export async function solContext() {
   if (ctx) return ctx;
   const cfg = await fetch('/sol.json').then((r) => r.json());
-  const conn = new Connection(cfg.rpc, 'confirmed');
+  const conn = rpcConnection(cfg, 'confirmed');
   const sdk = new OnlinePumpSdk(conn);
   ctx = { cfg, conn, sdk, global: null };
   return ctx;
