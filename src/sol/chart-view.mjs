@@ -7,7 +7,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const s = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 const RANGES = [['1h', '1H', 3600e3], ['6h', '6H', 6 * 3600e3], ['24h', '24H', 24 * 3600e3], ['all', 'All', null]];
 
-// SOL amounts on the axis and in the headline: readable at any size.
+// Amounts in the coin's pair (SOL or a stock) on the axis and in the headline: readable at any size.
 export function fmtMcap(v) {
   if (v >= 1e6) return (v / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 }) + 'M';
   if (v >= 1e4) return (v / 1e3).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'K';
@@ -18,8 +18,8 @@ export function fmtMcap(v) {
 }
 const sideText = (p) => ({ start: 'Launch price', launch: 'Launch buy', buy: 'Buy', sell: 'Sell' })[p.side] ?? '';
 
-export function priceChart() {
-  const st = { range: 'all', points: [], who: (a) => a, focus: -1 };
+export function priceChart(unit = 'SOL') {
+  const st = { range: 'all', points: [], who: (a) => a, focus: -1, unit };
   const value = h('b', { class: 'pc-val' }), change = h('span', { class: 'pc-chg' });
   const chips = h('div', { class: 'chips pc-ranges', role: 'group', 'aria-label': 'Time range' });
   const plot = h('div', { class: 'pc-plot', tabindex: '0', role: 'img' });
@@ -42,7 +42,7 @@ export function priceChart() {
     if (!st.points.length) { plot.replaceChildren(); value.textContent = ''; change.textContent = ''; empty.hidden = false; empty.textContent = 'No trades yet. The chart starts with the first one.'; return; }
     empty.hidden = true;
     const last = st.points.at(-1).mcap, first = view[0]?.mcap ?? last;
-    value.textContent = fmtMcap(last) + ' SOL';
+    value.textContent = fmtMcap(last) + ' ' + st.unit;
     const pct = first > 0 ? (last / first - 1) * 100 : 0, label = st.range === 'all' ? 'since launch' : 'in ' + st.range.toUpperCase();
     change.className = 'pc-chg ' + (pct > 0.05 ? 'up' : pct < -0.05 ? 'down' : '');
     change.textContent = (pct > 0.05 ? '▲ +' : pct < -0.05 ? '▼ ' : '') + pct.toLocaleString('en-US', { maximumFractionDigits: Math.abs(pct) < 10 ? 1 : 0 }) + '% ' + label;
@@ -72,7 +72,7 @@ export function priceChart() {
     svg.append(cross, dot);
     geo.cross = cross; geo.dot = dot;
     plot.replaceChildren(svg);
-    plot.setAttribute('aria-label', `Market cap ${label}: from ${fmtMcap(first)} to ${fmtMcap(last)} SOL. Each trade is listed in the Trades table.`);
+    plot.setAttribute('aria-label', `Market cap ${label}: from ${fmtMcap(first)} to ${fmtMcap(last)} ${st.unit}. Each trade is listed in the Trades table.`);
   }
 
   // The trades in view a reader can land on (not the carried-in or held-to-now ends).
@@ -84,9 +84,9 @@ export function priceChart() {
     for (const [k, v] of [['x1', x], ['x2', x]]) geo.cross.setAttribute(k, v);
     geo.dot.setAttribute('cx', x); geo.dot.setAttribute('cy', y);
     geo.cross.setAttribute('visibility', 'visible'); geo.dot.setAttribute('visibility', 'visible');
-    const what = p.side === 'start' ? 'Before the first trade' : `${sideText(p)} · ${p.sol.toLocaleString('en-US', { maximumFractionDigits: 4 })} SOL · ${st.who(p.trader)}`;
+    const what = p.side === 'start' ? 'Before the first trade' : `${sideText(p)} · ${p.sol.toLocaleString('en-US', { maximumFractionDigits: 4 })} ${st.unit} · ${st.who(p.trader)}`;
     tip.replaceChildren(h('small', { text: new Date(p.t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }),
-      h('b', { text: fmtMcap(p.mcap) + ' SOL' }), h('span', { text: what }));
+      h('b', { text: fmtMcap(p.mcap) + ' ' + st.unit }), h('span', { text: what }));
     tip.hidden = false;
     const scale = plot.clientWidth / geo.W, left = x * scale, tw = tip.offsetWidth;
     tip.style.left = Math.max(0, Math.min(plot.clientWidth - tw, left - tw / 2)) + 'px';

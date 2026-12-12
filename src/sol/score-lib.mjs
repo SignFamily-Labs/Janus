@@ -3,12 +3,14 @@
 import { parseTrade } from './trades-lib.mjs';
 import { tradeEventsFor } from './trade-events.mjs';
 import { loadJanusCoins } from './coins-lib.mjs';
+import { parsedTxs } from './txs.mjs';
 
 export const DAY = 24 * 3600 * 1000;
-const LAMPORTS = 1e9;
 
-// Pure: add up each side. coins: [{ mint, symbol, name, image, side, mcap, graduated }].
-// trades: [{ mint, side: 'buy'|'sell', sol: bigint lamports, trader, time }], already limited to the window.
+// Pure: add up each side, in SOL. coins: [{ mint, symbol, name, image, side, mcap, graduated, decimals?, rate? }]:
+// a stock-paired coin carries its pair's decimals (8) and rate (SOL per share; null while it has no price, and then
+// its trades and market cap sit out). trades: [{ mint, side: 'buy'|'sell', sol: bigint in the pair's smallest unit,
+// trader, time }], already limited to the window.
 export function tallySides(coins, trades) {
   const blank = () => ({ coins: 0, graduated: 0, mcap: 0, volume: 0, buys: 0, sells: 0, netIn: 0, traders: 0, top: null });
   const out = { bull: blank(), bear: blank() };
@@ -16,12 +18,12 @@ export function tallySides(coins, trades) {
   for (const c of coins) {
     const s = out[c.side]; if (!s) continue;
     sideOf.set(c.mint, c);
-    s.coins++; s.mcap += c.mcap || 0; if (c.graduated) s.graduated++;
+    s.coins++; s.mcap += (c.mcapSol ?? (c.rate === null ? 0 : (c.mcap || 0) * (c.rate ?? 1))) || 0; if (c.graduated) s.graduated++;
   }
   const people = { bull: new Set(), bear: new Set() }, perCoin = new Map();
   for (const t of trades) {
-    const c = sideOf.get(t.mint); if (!c) continue;
-    const s = out[c.side], sol = Number(t.sol) / LAMPORTS;
+    const c = sideOf.get(t.mint); if (!c || c.rate === null) continue;
+    const s = out[c.side], sol = (Number(t.sol) / 10 ** (c.decimals ?? 9)) * (c.rate ?? 1);
     s.volume += sol;
     if (t.side === 'buy') { s.buys++; s.netIn += sol; } else { s.sells++; s.netIn -= sol; }
     people[c.side].add(t.trader);
@@ -66,7 +68,7 @@ export async function readTxs(conn, sigs) {
   const todo = sigs.filter((s) => !seen.has(s));
   for (let i = 0; i < todo.length; i += 20) {
     const batch = todo.slice(i, i + 20);
-    const txs = await conn.getParsedTransactions(batch, { maxSupportedTransactionVersion: 0, commitment: 'confirmed' });
+    const txs = await parsedTxs(conn, batch);
     batch.forEach((s, j) => { if (txs[j]) seen.set(s, txs[j]); });
   }
   if (seen.size > SEEN_MAX) for (const k of [...seen.keys()].slice(0, seen.size - SEEN_MAX)) seen.delete(k);
@@ -86,7 +88,7 @@ export async function buildScore({ conn, cfg, global, PublicKey, now = Date.now(
     const venues = [c.curve, c.poolPk].filter(Boolean);
     const sigs = [...new Set((await Promise.all(venues.map((a) => sigsSince(conn, new PublicKey(a), since)))).flat())];
     const txs = await readTxs(conn, sigs);
-    const opts = { mint: c.mint, curve: c.curve, poolSolVault: c.poolSolVault, events: tradeEventsFor({ mint: c.mint, poolPk: c.poolPk }) };
+    const opts = { mint: c.mint, curve: c.curve, curveVault: c.curveVault, poolSolVault: c.poolSolVault, events: tradeEventsFor({ mint: c.mint, poolPk: c.poolPk, quoteMint: c.quoteMint, decimals: c.decimals }) };
     return txs.map((tx) => parseTrade(tx, opts)).filter((t) => t && t.time >= since).map((t) => ({ ...t, mint: c.mint }));
   });
   const { sides, lead } = tallySides(coins, perCoin.flat());

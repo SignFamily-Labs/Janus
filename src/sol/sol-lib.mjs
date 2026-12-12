@@ -41,20 +41,21 @@ export function janusCreator(cfg, { janus, burn }) {
 }
 
 // Curve math from a decoded bonding curve and the program's global settings (all integer strings or BN).
-// Coins have 6 decimals; SOL has 9.
-export function curveStats(curve, global) {
-  const n = (x) => Number(String(x ?? 0));
+// Coins have 6 decimals. Amounts come out in the coin's pair: SOL (9 decimals) unless decimals says otherwise
+// (8 for a stock pair).
+export function curveStats(curve, global, decimals = 9) {
+  const n = (x) => Number(String(x ?? 0)), q = 10 ** decimals;
   const vSol = n(curve.virtualQuoteReserves ?? curve.virtualSolReserves), vTok = n(curve.virtualTokenReserves);
-  const price = vTok ? (vSol / 1e9) / (vTok / 1e6) : 0; // SOL per whole token
+  const price = vTok ? (vSol / q) / (vTok / 1e6) : 0; // pair units per whole token
   const supply = n(curve.tokenTotalSupply) / 1e6;
-  // A curve's own starting SOL reserve when it records one; else the program's SOL default. (Global's
-  // initialVirtualQuoteReserves is for token-quoted curves, not SOL.)
+  // A curve's own starting reserve when it records one (every token-paired curve does); else the program's SOL
+  // default.
   const s0 = n(curve.initialVirtualQuoteReserves) || n(global.initialVirtualSolReserves);
   const t0 = n(global.initialVirtualTokenReserves), r0 = n(global.initialRealTokenReserves);
-  const goal = t0 > r0 ? ((s0 * t0) / (t0 - r0) - s0) / 1e9 : 0; // SOL it takes to buy every curve token
+  const goal = t0 > r0 ? ((s0 * t0) / (t0 - r0) - s0) / q : 0; // what it takes to buy every curve token
   const left = n(curve.realTokenReserves);
   const progress = curve.complete ? 1 : r0 ? Math.max(0, Math.min(1, 1 - left / r0)) : 0;
-  return { price, supply, mcap: price * supply, raised: n(curve.realQuoteReserves ?? curve.realSolReserves) / 1e9, goal, progress, graduated: !!curve.complete };
+  return { price, supply, mcap: price * supply, raised: n(curve.realQuoteReserves ?? curve.realSolReserves) / q, goal, progress, graduated: !!curve.complete };
 }
 
 // The side is written into the token's metadata JSON (an attribute, plus a plain line in the description),

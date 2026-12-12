@@ -1,10 +1,11 @@
 // Janus on Solana: the launch page. Bundled to site/app/launch.js.
 import { page } from './page.mjs';
-import xs from './xstocks.json' with { type: 'json' };
 import { Keypair, PublicKey, Transaction, TransactionMessage, VersionedTransaction, ComputeBudgetProgram } from '@solana/web3.js';
 import BN from 'bn.js';
-import { PUMP_SDK, computeFeesBps, getBuyTokenAmountFromSolAmount, getBuySolAmountFromTokenAmount } from '@pump-fun/pump-sdk';
-import { NATIVE_MINT } from '@solana/spl-token';
+import { PUMP_SDK, computeFeesBps, getBuyTokenAmountFromSolAmount, getBuySolAmountFromTokenAmount, creatorVaultPda, feeSharingConfigPda } from '@pump-fun/pump-sdk';
+import { SOL_PAIR, STOCK_PAIRS, pairByKey, solRates, SOL_MINT } from './pairs.mjs';
+import { swapQuote, swapInstructions, lookupTables } from './jup.mjs';
+import { NATIVE_MINT, getAssociatedTokenAddressSync, createAssociatedTokenAccountIdempotentInstruction } from '@solana/spl-token';
 import { parseAmount, formatAmount } from '../trade-lib.mjs';
 import { h } from '../../site/js/common.js';
 import { coinFace } from '../../site/js/coin-mark.js';
@@ -41,40 +42,57 @@ async function init() {
   refresh();
 }
 
-// Fee facts for the preview card, from the program's live settings for a brand-new curve.
+// Fee facts for the preview card, from the program's live settings for a brand-new curve in the chosen pair.
 async function feeFacts() {
-  const global = st.pump = await pumpGlobal();
-  const feeConfig = st.feeConfig = await st.sdk.fetchFeeConfig().catch(() => null);
-  // First-buy shortcuts by share of supply, priced on this network's curve.
-  const supply = BigInt(global.tokenTotalSupply.toString());
-  $('fbchips').replaceChildren(...[1, 2, 5].map((p) => {
-    const lamports = BigInt(getBuySolAmountFromTokenAmount({ global, feeConfig, mintSupply: null, bondingCurve: null, amount: new BN(((supply * BigInt(p)) / 100n).toString()), quoteMint: NATIVE_MINT }).toString());
+  st.pump = await pumpGlobal();
+  [st.feeConfig, st.quoteControl, st.rates] = await Promise.all([st.sdk.fetchFeeConfig().catch(() => null),
+    st.cfg.net === 'mainnet' ? st.sdk.fetchQuoteControl().catch(() => null) : null, st.cfg.net === 'mainnet' ? solRates() : {}]);
+  pairFacts();
+}
+const pairNow = () => pairByKey(st.pair) ?? SOL_PAIR;
+// A new curve's starting pair reserve: the program's SOL default, or the stock's from the program's quote list.
+function startReserve(pair) {
+  if (!pair.stock) return st.pump.initialVirtualSolReserves;
+  return st.quoteControl?.mints?.find?.((m) => m.mint.toBase58() === pair.mint)?.initialVirtualQuoteReserves ?? null;
+}
+// Coins a pair amount buys on a fresh curve, and the pair amount a number of coins costs.
+const newCurve = (pair) => ({ global: st.pump, feeConfig: st.feeConfig, mintSupply: null, bondingCurve: null, quoteMint: pair.stock ? new PublicKey(pair.mint) : NATIVE_MINT, quoteControl: st.quoteControl });
+function pairFacts() {
+  const global = st.pump, pair = pairNow(); if (!global) return;
+  const v0 = startReserve(pair);
+  if (v0 == null) { for (const id of ['pv-fee', 'pv-share', 'pv-grad']) $(id).textContent = 'n/a'; $('fbchips').replaceChildren(); return; }
+  // First-buy shortcuts by share of supply, priced on a fresh curve, in SOL (a stock pair's buy is paid in SOL and
+  // swapped, so its SOL figure uses the stock's live price plus 1% for the swap).
+  const supply = BigInt(global.tokenTotalSupply.toString()), rate = pair.stock ? st.rates?.[pair.mint] : 1;
+  $('fbchips').replaceChildren(...(rate ? [1, 2, 5] : []).map((p) => {
+    const raw = BigInt(getBuySolAmountFromTokenAmount({ ...newCurve(pair), amount: new BN(((supply * BigInt(p)) / 100n).toString()) }).toString());
+    const lamports = pair.stock ? BigInt(Math.ceil((Number(raw) / 10 ** pair.decimals) * rate * 1.01 * 1e9)) : raw;
     const sol = formatAmount(((lamports + 99_999n) / 100_000n) * 100_000n, 9, 4).replace(/,/g, ''); // round up, so 1% buys at least 1%
     return h('button', { type: 'button', class: 'chip', onclick: () => { $('firstbuy').value = sol; refresh(); } }, p + '%', h('small', { text: sol + ' SOL' }));
   }));
-  refresh();
-  const f = computeFeesBps({ global, feeConfig, mintSupply: global.tokenTotalSupply, virtualQuoteReserves: global.initialVirtualSolReserves, virtualTokenReserves: global.initialVirtualTokenReserves });
+  const f = computeFeesBps({ global, feeConfig: st.feeConfig, mintSupply: global.tokenTotalSupply, virtualQuoteReserves: v0, virtualTokenReserves: global.initialVirtualTokenReserves, quoteMint: pair.stock ? new PublicKey(pair.mint) : undefined });
   const bps = Number(f.creatorFeeBps.toString());
   $('pv-fee').textContent = +(bps / 100).toFixed(3) + '% of volume';
   $('pv-share').textContent = '≈ ' + +((bps / 100) * DEFAULT_SPLIT.creator / 10000).toFixed(3) + '% of volume';
-  const goal = curveStats({ virtualQuoteReserves: global.initialVirtualSolReserves, virtualTokenReserves: global.initialVirtualTokenReserves, realTokenReserves: global.initialRealTokenReserves, tokenTotalSupply: global.tokenTotalSupply }, global).goal;
-  $('pv-grad').textContent = '≈ ' + (goal < 10 ? goal.toFixed(2) : Math.round(goal)) + ' SOL raised';
+  const goal = curveStats({ virtualQuoteReserves: v0, virtualTokenReserves: global.initialVirtualTokenReserves, realTokenReserves: global.initialRealTokenReserves, tokenTotalSupply: global.tokenTotalSupply, initialVirtualQuoteReserves: v0 }, global, pair.decimals).goal;
+  $('pv-grad').textContent = '≈ ' + (goal < 10 ? goal.toFixed(2) : Math.round(goal)) + ' ' + pair.symbol + ' raised';
+  refresh();
 }
 
-// SOL now. Stock pairs: the tokenized stocks the launch program accepts as a pair on mainnet (checked 2026-12-12
-// against its live list); devnet has none, so they open with the mainnet launch.
-const STOCK_PAIRS = ['NVDAx', 'TSLAx', 'SPYx', 'AAPLx', 'QQQx', 'MSTRx', 'COINx', 'HOODx', 'GOOGLx', 'METAx', 'AMZNx', 'MSFTx', 'PLTRx', 'CRCLx', 'GMEx', 'GLDx', 'AVGOx', 'MCDx', 'KOx', 'DFDVx'];
-const STOCK_NAME = { SPYx: 'S&P 500', QQQx: 'Nasdaq 100', GLDx: 'Gold', MCDx: "McDonald's", KOx: 'Coca-Cola', GMEx: 'GameStop', DFDVx: 'DeFi Dev' };
-const STOCKS = STOCK_PAIRS.map((k) => ({ key: k, name: STOCK_NAME[k] ?? xs.stocks.find((s) => s[0] === k)?.[1]?.replace(/ (Inc|Corp|Corporation)\.?$/, '') ?? k }));
+// SOL, or one of the tokenized stocks the launch program accepts as a pair on mainnet (see pairs.mjs). Devnet has no
+// stocks, so there they stay closed.
 function renderPairs() {
-  const chip = (key, label, code, live) => h('button', { type: 'button', class: 'chip', 'data-key': key, disabled: live ? null : true, title: live ? null : 'Opens with the mainnet launch', 'aria-pressed': String(key === st.pair), onclick: live ? () => { st.pair = key; refresh(); } : null }, label, code ? h('small', { text: code }) : null);
+  const live = st.cfg.net === 'mainnet';
+  const chip = (p, on) => h('button', { type: 'button', class: 'chip', 'data-key': p.key, disabled: on ? null : true, title: on ? null : 'Mainnet only', 'aria-pressed': String(p.key === st.pair),
+    onclick: on ? () => { st.pair = p.key; pairFacts(); refresh(); } : null }, p.stock ? p.name : 'SOL', p.stock ? h('small', { text: p.symbol }) : null);
   const group = (k, items) => h('div', { class: 'pgroup' }, h('span', { class: 'pgroup-k', text: k }), h('div', { class: 'chips' }, ...items));
-  $('pairs').replaceChildren(
-    group('Crypto', [chip('SOL', 'SOL', null, true)]),
-    group('Stocks', STOCKS.map((s) => chip(s.key, s.name, s.key, false))));
-  $('pairnote').textContent = st.cfg.net === 'devnet'
-    ? 'Devnet pairs with SOL only. Stock pairs open with the mainnet launch: pair a Bull or Bear coin with Tesla, NVIDIA, the S&P 500 and more.'
-    : 'Stock pairs open soon. Until then every coin trades against SOL.';
+  $('pairs').replaceChildren(group('Crypto', [chip(SOL_PAIR, true)]), group('Stocks', STOCK_PAIRS.map((p) => chip(p, live))));
+}
+function pairNote() {
+  const p = pairNow();
+  return st.cfg.net === 'devnet' ? 'Devnet pairs with SOL only. Stock pairs work on mainnet.'
+    : p.stock ? `Your coin trades against ${p.name} stock (${p.symbol}): its price, market cap and fees are counted in ${p.symbol}. Buyers can still pay with SOL; the site swaps it into ${p.symbol} in the same transaction.`
+    : 'Your coin trades against SOL. Or pick a stock: your coin is priced in shares of it, and its fees are paid in it.';
 }
 
 const SOCIALS = ['twitter', 'telegram', 'website', 'discord'];
@@ -99,7 +117,8 @@ function refresh() {
   $('pv-name').textContent = nm || 'Your coin'; $('pv-sym').textContent = '$' + (sy || 'SYMBOL');
   $('pv-side').replaceChildren(st.side ? sideBadge(st.side) : '');
   if (st.side && $('pcard').dataset.side !== st.side) { $('pcard').dataset.side = st.side; $('pface').replaceChildren(coinFace(st.side)); }
-  $('pv-pair').textContent = 'SOL';
+  $('pv-pair').textContent = pairNow().symbol;
+  $('pairnote').textContent = pairNote();
   const soc = readSocials();
   $('socnote').textContent = soc.bad.join('. ');
   $('pv-links').replaceChildren(...SOCIALS.filter((k) => soc.links[k]).map((k) => h('span', { class: 'pv-link', text: SOC_LABEL[k] })));
@@ -150,41 +169,57 @@ async function onLaunch() {
     if (!up.ok) throw new Error((await up.json().catch(() => null))?.error ?? 'The upload failed. Try again.');
     const { uri } = await up.json();
 
-    log(`Building the launch. ${solWallet.name} will ask you to approve two transactions at once…`);
+    const pair = pairNow();
+    const fb = firstBuy();
+    log(`Building the launch. ${solWallet.name} will ask you to approve ${pair.stock && fb.lamports ? 'three' : 'two'} transactions at once…`);
     const mint = Keypair.generate();
     const owner = new PublicKey(solWallet.account);
     const shares = janusShares({ janus: st.cfg.janus, burn: st.cfg.burn, creator: feeTo().address ?? owner.toBase58() }).map((x) => ({ ...x, address: new PublicKey(x.address) }));
     // 1) create the coin. 2) lock the creator fee split: Janus 10, burn 30, creator 60. Too big for one transaction.
-    // With a first buy, the buy rides in the create transaction, so nobody can buy before the creator.
-    const fb = firstBuy();
-    const createIxs = fb.lamports
-      ? await PUMP_SDK.createV2AndBuyInstructions({ global: st.pump, mint: mint.publicKey, name: meta.name, symbol: meta.symbol, uri, creator: owner, user: owner, amount: new BN(fb.tokens.toString()), solAmount: new BN(fb.lamports.toString()), mayhemMode: false })
-      : [await PUMP_SDK.createV2Instruction({ mint: mint.publicKey, name: meta.name, symbol: meta.symbol, uri, creator: owner, user: owner, mayhemMode: false })];
+    // With a first buy, the buy rides in the create transaction, so nobody can buy before the creator. A stock pair's
+    // first buy is paid in SOL: a swap into the stock goes first, and the buy spends the least that swap can return.
+    const quote = pair.stock ? { quoteMint: new PublicKey(pair.mint), quoteTokenProgram: new PublicKey(pair.program) } : {};
+    let createIxs, swap = null;
+    if (fb.lamports && pair.stock) {
+      const jq = await swapQuote({ inputMint: SOL_MINT, outputMint: pair.mint, amount: fb.lamports.toString(), slippageBps: 100 });
+      const spend = BigInt(jq.otherAmountThreshold);
+      const tokens = BigInt(getBuyTokenAmountFromSolAmount({ ...newCurve(pair), amount: new BN(spend.toString()) }).toString());
+      swap = await swapInstructions(jq, owner);
+      createIxs = await PUMP_SDK.createV2AndBuyV2Instructions({ global: st.pump, mint: mint.publicKey, name: meta.name, symbol: meta.symbol, uri, creator: owner, user: owner, amount: new BN(tokens.toString()), quoteAmount: new BN(spend.toString()), mayhemMode: false, ...quote });
+    } else if (fb.lamports) {
+      createIxs = await PUMP_SDK.createV2AndBuyInstructions({ global: st.pump, mint: mint.publicKey, name: meta.name, symbol: meta.symbol, uri, creator: owner, user: owner, amount: new BN(fb.tokens.toString()), solAmount: new BN(fb.lamports.toString()), mayhemMode: false });
+    } else {
+      createIxs = [await PUMP_SDK.createV2Instruction({ mint: mint.publicKey, name: meta.name, symbol: meta.symbol, uri, creator: owner, user: owner, mayhemMode: false, ...quote })];
+    }
     // We set the priority fee ourselves, so wallets have no reason to edit the transaction.
     const budget = [ComputeBudgetProgram.setComputeUnitLimit({ units: fb.lamports ? 400_000 : 300_000 }), ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_MICROLAMPORTS })];
-    const splitIxs = (await splitTx(mint.publicKey, owner, shares)).instructions;
+    const splitIxs = (await splitTx(mint.publicKey, owner, shares, pair)).instructions;
     // The launch refers to the accounts every launch shares through Janus's lookup table: without it a launch with a
     // first buy and a long name or link is over Solana's 1,232-byte limit.
     const table = await lookupTable();
+    const swapLuts = swap ? await lookupTables(st.conn, swap.tables) : [];
     const build = ({ blockhash }) => [
+      ...(swap ? [new VersionedTransaction(new TransactionMessage({ payerKey: owner, recentBlockhash: blockhash, instructions: [ComputeBudgetProgram.setComputeUnitLimit({ units: 600_000 }), ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_MICROLAMPORTS }), ...swap.setup, swap.swap, ...swap.cleanup] }).compileToV0Message(swapLuts))] : []),
       table
         ? new VersionedTransaction(new TransactionMessage({ payerKey: owner, recentBlockhash: blockhash, instructions: [...budget, ...createIxs] }).compileToV0Message([table]))
         : Object.assign(new Transaction().add(...budget, ...createIxs), { feePayer: owner, recentBlockhash: blockhash }),
       Object.assign(new Transaction().add(...splitIxs), { feePayer: owner, recentBlockhash: blockhash })];
     // The wallet signs first, then the new coin's key. Wallets such as Phantom may add a priority fee while
     // signing, which changes the transaction; a coin signature made before that would no longer match.
-    const { signed: [walletCreate, signedSplit], bh } = await signFresh(st.conn, build, (txs) => solWallet.signAll(txs),
+    const { signed, bh } = await signFresh(st.conn, build, (txs) => solWallet.signAll(txs),
       (secs) => log(`That approval took ${Math.round(secs)} seconds, longer than the network allows. Approve once more in ${solWallet.name}, right away.`));
+    const [signedSwap, walletCreate, signedSplit] = swap ? signed : [null, ...signed];
     // Wallets hand back their own copy of the transaction (Phantom uses its own library), so rebuild it as ours
     // from its bytes before adding the coin's signature. Keeps the wallet's signature and any edits it made.
     const signedCreate = ownCopy(walletCreate);
     if (signedCreate instanceof VersionedTransaction) signedCreate.sign([mint]); else signedCreate.partialSign(mint);
+    if (signedSwap) { log(`Swapping your SOL into ${pair.symbol}…`); await sendOk(signedSwap, bh); }
     log('Creating the coin…');
     const sig = await sendOk(signedCreate, bh);
     log('Locking the fee split…');
     let splitSig = null;
     try { splitSig = await sendOk(signedSplit, bh); }
-    catch (e) { console.error(e); showRetry(mint.publicKey, owner, shares, meta, sig); return; }
+    catch (e) { console.error(e); showRetry(mint.publicKey, owner, shares, meta, sig, pair); return; }
     showDone(mint.publicKey, meta, sig, splitSig);
   } catch (e) {
     console.error(e);
@@ -210,8 +245,13 @@ function firstBuy() {
   if (!raw || Number(raw) === 0) return { lamports: 0n };
   const lamports = parseAmount(raw, 9);
   if (!lamports) return { lamports: 0n, err: 'Enter the first buy as a SOL amount, like 0.5.' };
-  if (!st.pump) return { lamports, tokens: null, pct: null, err: 'Loading the curve price…' };
-  const tokens = BigInt(getBuyTokenAmountFromSolAmount({ global: st.pump, feeConfig: st.feeConfig, mintSupply: null, bondingCurve: null, amount: new BN(lamports.toString()), quoteMint: NATIVE_MINT }).toString());
+  const pair = pairNow();
+  if (!st.pump || (pair.stock && !st.quoteControl)) return { lamports, tokens: null, pct: null, err: 'Loading the curve price…' };
+  // A stock pair's buy is SOL swapped into the stock: estimated here at the stock's live price, quoted exactly at launch.
+  const rate = pair.stock ? st.rates?.[pair.mint] : 1;
+  if (!rate) return { lamports, tokens: null, pct: null, err: `No live ${pair.symbol} price right now. Try again in a minute, or launch without a first buy.` };
+  const spend = pair.stock ? BigInt(Math.floor((Number(lamports) / 1e9 / rate) * 0.99 * 10 ** pair.decimals)) : lamports;
+  const tokens = BigInt(getBuyTokenAmountFromSolAmount({ ...newCurve(pair), amount: new BN(spend.toString()) }).toString());
   const pct = Number((tokens * 1_000_000n) / BigInt(st.pump.tokenTotalSupply.toString())) / 10_000;
   if (pct > FIRST_BUY_MAX_PCT) return { lamports: 0n, err: `That buys ${+pct.toFixed(1)}% of the supply. Keep the first buy at ${FIRST_BUY_MAX_PCT}% or less.` };
   return { lamports, tokens, pct };
@@ -231,10 +271,16 @@ function lookupTable() {
   return lut;
 }
 
-async function splitTx(mint, owner, shares) {
-  return new Transaction().add(
-    await PUMP_SDK.createFeeSharingConfig({ creator: owner, mint, pool: null }),
-    await PUMP_SDK.updateFeeShares({ authority: owner, mint, currentShareholders: [owner], newShareholders: shares, bondingCurveComplete: false }));
+// A stock-paired coin locks its split with the fee program's token-pair instruction, which pays out any fees so
+// far in the stock; the fee vault's stock account must exist first (made here, idempotent; the creator pays its
+// rent, about 0.002 SOL). Checked by a mainnet dry-run 2026-12-12.
+async function splitTx(mint, owner, shares, pair = pairNow()) {
+  const cfgIx = await PUMP_SDK.createFeeSharingConfig({ creator: owner, mint, pool: null });
+  if (!pair.stock) return new Transaction().add(cfgIx, await PUMP_SDK.updateFeeShares({ authority: owner, mint, currentShareholders: [owner], newShareholders: shares, bondingCurveComplete: false }));
+  const qm = new PublicKey(pair.mint), qp = new PublicKey(pair.program), vault = creatorVaultPda(feeSharingConfigPda(mint));
+  return new Transaction().add(cfgIx,
+    createAssociatedTokenAccountIdempotentInstruction(owner, getAssociatedTokenAddressSync(qm, vault, true, qp), vault, qm, qp),
+    await PUMP_SDK.updateFeeSharesV2({ authority: owner, mint, currentShareholders: [owner], newShareholders: shares, bondingCurveComplete: false, quoteMint: qm, quoteTokenProgram: qp }));
 }
 
 async function sendOk(signed, bh) {
@@ -253,13 +299,13 @@ function showDone(mint, meta, sig, splitSig) {
 }
 
 // The coin exists but the split did not land. Until it does, the coin is not on the Janus board.
-function showRetry(mint, owner, shares, meta, sig) {
+function showRetry(mint, owner, shares, meta, sig, pair) {
   log('The coin was created, but the fee split did not save. Finish setup to list it on Janus.', 'bad');
   const btn = h('button', { class: 'btn primary', type: 'button', text: 'Finish setup' });
   btn.addEventListener('click', async () => {
     btn.disabled = true; btn.textContent = 'Confirm in wallet…';
     try {
-      const ixs = (await splitTx(mint, owner, shares)).instructions;
+      const ixs = (await splitTx(mint, owner, shares, pair)).instructions;
       const { signed: [signed], bh } = await signFresh(st.conn, ({ blockhash }) => [Object.assign(new Transaction().add(...ixs), { feePayer: owner, recentBlockhash: blockhash })],
         (txs) => solWallet.signAll(txs), () => { btn.textContent = 'Approve once more…'; });
       btn.textContent = 'Saving…';

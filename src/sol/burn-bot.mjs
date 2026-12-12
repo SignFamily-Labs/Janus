@@ -4,12 +4,15 @@
 //   2. $JANUS only: split the rewards wallet's SOL 10 / 35 / 15 to buyback, community pot and treasury
 //   3. read the books from chain (burn-lib), and for each coin past its first 24 h with 0.01 SOL or more waiting:
 //      buy that coin with its own SOL, in up to three buys, then burn everything bought and close the account.
+//      A stock-paired coin's fees arrive in its stock, and the bot buys that coin with that stock (minimums at the
+//      stock's live price in SOL); network fees still come from the wallet's SOL.
 // Every buyback and burn carries a public memo naming its coin, which is how the ledger ties it back.
 import BN from 'bn.js';
-import { PublicKey, Transaction, TransactionInstruction, SystemProgram, ComputeBudgetProgram } from '@solana/web3.js';
+import { PublicKey, Transaction, TransactionInstruction, TransactionMessage, VersionedTransaction, SystemProgram, ComputeBudgetProgram } from '@solana/web3.js';
 import { NATIVE_MINT, getAssociatedTokenAddressSync, createBurnCheckedInstruction, createCloseAccountInstruction } from '@solana/spl-token';
 import { PUMP_SDK, OnlinePumpSdk } from './pump.mjs';
-import { getBuyTokenAmountFromSolAmount } from '@pump-fun/pump-sdk';
+import { getBuyTokenAmountFromSolAmount, creatorVaultPda } from '@pump-fun/pump-sdk';
+import { pairByKey } from './pairs.mjs';
 import { loadJanusCoins } from './coins-lib.mjs';
 import { sigsSince, readTxs } from './score-lib.mjs';
 import { readLedger, planBuyback, splitRewards, MEMO, RULES } from './burn-lib.mjs';
@@ -18,10 +21,13 @@ const RESERVE = 5_000_000n; // the bot keeps 0.005 SOL in each wallet for networ
 const SLIP = 3; // percent, for buybacks
 
 const memo = (signer, text) => new TransactionInstruction({ programId: new PublicKey(MEMO), keys: [{ pubkey: signer, isSigner: true, isWritable: false }], data: Buffer.from(text) });
-export async function send(conn, kp, ixs, cu = 400_000) {
+// luts: lookup tables, for the longer stock-pair transactions (then sent as a v0 transaction).
+export async function send(conn, kp, ixs, cu = 400_000, luts = null) {
   const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash('confirmed');
-  const tx = new Transaction({ feePayer: kp.publicKey, recentBlockhash: blockhash }).add(ComputeBudgetProgram.setComputeUnitLimit({ units: cu }), ...ixs);
-  tx.sign(kp);
+  const all = [ComputeBudgetProgram.setComputeUnitLimit({ units: cu }), ...ixs];
+  let tx;
+  if (luts) { tx = new VersionedTransaction(new TransactionMessage({ payerKey: kp.publicKey, recentBlockhash: blockhash, instructions: all }).compileToV0Message(luts)); tx.sign([kp]); }
+  else { tx = new Transaction({ feePayer: kp.publicKey, recentBlockhash: blockhash }).add(...all); tx.sign(kp); }
   // Confirm by polling (no websocket needed), sending again every few seconds until it lands or expires.
   const raw = tx.serialize(), sig = await conn.sendRawTransaction(raw, { maxRetries: 0 });
   for (let i = 0; ; i++) {
@@ -42,19 +48,51 @@ export async function ledgerNow({ conn, cfg, coins }) {
   const w = walletsOf(cfg), addrs = [w.burn, w.rewards, w.team].filter(Boolean);
   const sigs = [...new Set((await Promise.all(addrs.map((a) => sigsSince(conn, new PublicKey(a), 0, { all: true })))).flatMap((x) => x.sigs))];
   const txs = (await readTxs(conn, sigs)).filter(Boolean);
-  return readLedger(txs, { mints: coins.map((c) => c.mint), wallets: w, janusMint: cfg.janusMint ?? null });
+  const stocks = Object.fromEntries(coins.filter((c) => c.pair && c.pair !== 'SOL').map((c) => [c.mint, c.quoteMint]));
+  return readLedger(txs, { mints: coins.map((c) => c.mint), wallets: w, janusMint: cfg.janusMint ?? null, stocks });
 }
 
-async function payOut(conn, sdk, kp, c) {
-  const mint = new PublicKey(c.mint);
+const stockOf = (c) => { const p = c.pair && c.pair !== 'SOL' ? pairByKey(c.pair) : null; return p ? { p, mint: new PublicKey(p.mint), program: new PublicKey(p.program) } : null; };
+const tableOf = async (conn, cfg) => (cfg.lut ? [(await conn.getAddressLookupTable(new PublicKey(cfg.lut))).value].filter(Boolean) : []);
+// The burn wallet's balance of a coin's stock (smallest unit).
+async function stockBalance(conn, owner, s) {
+  const r = await conn.getTokenAccountBalance(getAssociatedTokenAddressSync(s.mint, owner, true, s.program)).catch(() => null);
+  return BigInt(r?.value?.amount ?? 0);
+}
+
+async function payOut(conn, sdk, kp, c, cfg) {
+  const mint = new PublicKey(c.mint), s = stockOf(c);
+  if (s) {
+    // The program's minimum check reads SOL only; a stock coin pays out whenever fees wait on its curve (v3 trades
+    // keep the creator fee there) or in its creator vault's stock account (other trades), or once it has graduated.
+    const vault = await stockBalance(conn, creatorVaultPda(new PublicKey(c.sharingConfig)), s);
+    if (!(Number(c.curveCreatorFee ?? 0) > 0) && vault === 0n && !c.graduated) return null;
+    const res = await sdk.buildDistributeCreatorFeesInstructions(mint, { payer: kp.publicKey, quoteMint: s.mint, quoteTokenProgram: s.program });
+    return send(conn, kp, res.instructions, 400_000, await tableOf(conn, cfg));
+  }
   const min = await sdk.getMinimumDistributableFee(mint, kp.publicKey).catch(() => null);
   if (min && !min.canDistribute) return null;
   const res = await sdk.buildDistributeCreatorFeesInstructions(mint, { payer: kp.publicKey });
   return send(conn, kp, res.instructions);
 }
 
-async function buyOnce(conn, sdk, kp, c, lamports, tokenProgram) {
-  const mint = new PublicKey(c.mint), user = kp.publicKey, note = memo(user, 'janus:buyback ' + c.mint);
+async function buyOnce(conn, sdk, kp, c, lamports, tokenProgram, cfg) {
+  const mint = new PublicKey(c.mint), user = kp.publicKey, note = memo(user, 'janus:buyback ' + c.mint), s = stockOf(c);
+  if (s) {
+    // lamports is the stock amount here. On the curve: spend exactly it (v3, fees included), at least the quoted coins
+    // less slippage; in the pool: through the coin's pool against the stock.
+    const amountIn = new BN(lamports.toString());
+    if (c.poolPk) {
+      const hops = await sdk.resolveMultiHopRoute([s.mint, mint], 'buy');
+      const out = BigInt((await sdk.simulateMultiHopSwap({ user, hops, side: 'buy', amountIn })).toString());
+      const ixs = await PUMP_SDK.multiHopSwapInstructions({ user, hops, side: 'buy', amountIn, minAmountOut: new BN(((out * BigInt(100 - SLIP)) / 100n).toString()) });
+      return send(conn, kp, [...ixs, note], 400_000, await tableOf(conn, cfg));
+    }
+    const [global, feeConfig, st] = await Promise.all([sdk.fetchGlobal(), sdk.fetchFeeConfig(), sdk.fetchBuyState(mint, user, tokenProgram, s.mint)]);
+    const amount = getBuyTokenAmountFromSolAmount({ global, feeConfig, mintSupply: st.bondingCurve.tokenTotalSupply, bondingCurve: st.bondingCurve, amount: amountIn, quoteMint: st.bondingCurve.quoteMint });
+    const ixs = await PUMP_SDK.buyExactQuoteInV3Instructions({ bondingCurve: st.bondingCurve, associatedUserAccountInfo: st.associatedUserAccountInfo, mint, user, amount, quoteAmount: amountIn, slippage: SLIP, tokenProgram, quoteTokenProgram: s.program });
+    return send(conn, kp, [...ixs, note], 400_000, await tableOf(conn, cfg));
+  }
   if (c.poolPk) {
     const hops = await sdk.resolveMultiHopRoute([NATIVE_MINT, mint], 'buy');
     const out = BigInt((await sdk.simulateMultiHopSwap({ user, hops, side: 'buy', amountIn: new BN(lamports.toString()) })).toString());
@@ -90,7 +128,7 @@ export async function runBot({ conn, cfg, keys, now = Date.now(), dry = false, o
   // 1) payouts
   for (const c of coins) {
     if (dry) continue;
-    try { const sig = await payOut(conn, sdk, keys.burn, c); if (sig) { report.paid.push({ mint: c.mint, sig }); log('paid out', c.symbol, sig); } }
+    try { const sig = await payOut(conn, sdk, keys.burn, c, cfg); if (sig) { report.paid.push({ mint: c.mint, sig }); log('paid out', c.symbol, sig); } }
     catch (e) { fail('payout', c, e); }
   }
 
@@ -117,15 +155,19 @@ export async function runBot({ conn, cfg, keys, now = Date.now(), dry = false, o
   const { coins: books } = await ledgerNow({ conn, cfg, coins: all });
   let wallet = BigInt(await conn.getBalance(keys.burn.publicKey));
   for (const c of coins) {
-    const b = books[c.mint];
-    const avail = b ? (b.available < wallet - RESERVE ? b.available : wallet - RESERVE) : 0n;
-    const plan = planBuyback({ firstTradeAt: c.launchedAt, available: avail > 0n ? avail : 0n, now, rules, janus: c.mint === cfg.janusMint });
+    const b = books[c.mint], s = stockOf(c);
+    // What this coin may spend: its own waiting amount, capped by what the wallet holds (SOL less the reserve, or the
+    // stock). A stock coin also needs the SOL reserve for network fees.
+    const room = s ? (wallet > RESERVE ? await stockBalance(conn, keys.burn.publicKey, s) : 0n) : wallet - RESERVE;
+    const avail = b ? (b.available < room ? b.available : room) : 0n;
+    const solPerUnit = s ? (c.rate == null ? null : c.rate / 10 ** s.p.decimals) : undefined;
+    const plan = planBuyback({ firstTradeAt: c.launchedAt, available: avail > 0n ? avail : 0n, now, rules, janus: c.mint === cfg.janusMint, solPerUnit });
     const mintAcc = await conn.getAccountInfo(new PublicKey(c.mint));
     const tokenProgram = mintAcc.owner;
     if (!plan.ok) { report.skipped.push({ mint: c.mint, symbol: c.symbol, why: plan.why, waiting: String(b?.available ?? 0n) }); }
     else if (!dry) {
       for (const lamports of plan.buys) {
-        try { const sig = await buyOnce(conn, sdk, keys.burn, c, lamports, tokenProgram); report.buys.push({ mint: c.mint, sig, lamports: String(lamports) }); log('bought', c.symbol, Number(lamports) / 1e9, sig); }
+        try { const sig = await buyOnce(conn, sdk, keys.burn, c, lamports, tokenProgram, cfg); report.buys.push({ mint: c.mint, sig, lamports: String(lamports), pair: c.pair ?? 'SOL' }); log('bought', c.symbol, Number(lamports) / 10 ** (c.decimals ?? 9), c.pair ?? 'SOL', sig); }
         catch (e) { fail('buyback', c, e); break; }
         await pause(gapMs[0] + Math.random() * (gapMs[1] - gapMs[0]));
       }

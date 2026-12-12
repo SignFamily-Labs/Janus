@@ -25,8 +25,8 @@ solContext().then(({ cfg }) => {
 
 const row = (c) => h('a', { class: 'row', href: coinHref(c) },
   solAvatar(c),
-  h('div', { class: 'nm' }, h('b', { text: c.symbol }), h('small', { text: c.name + ' · SOL' })),
-  h('div', { class: 'fig' }, fmtSol(c.mcap), h('small', { text: fmtPct(c.progress) + ' to graduation' })));
+  h('div', { class: 'nm' }, h('b', { text: c.symbol }), h('small', { text: c.name + ' · ' + (c.pair ?? 'SOL') })),
+  h('div', { class: 'fig' }, fmtSol(c.mcap, c.pair), h('small', { text: fmtPct(c.progress) + ' to graduation' })));
 
 function emptyCol(side) {
   const bull = side === 'bull';
@@ -94,7 +94,7 @@ async function board(mkt) {
     : `Split by ${basis}. The knot moves as each side trades.`;
 
   for (const side of ['bull', 'bear']) {
-    const list = coins.filter((c) => c.side === side).sort((a, b) => b.mcap - a.mcap);
+    const list = coins.filter((c) => c.side === side).sort((a, b) => (b.mcapSol ?? -1) - (a.mcapSol ?? -1));
     $('#' + side + '-n').textContent = list.length === 1 ? '1 coin' : list.length + ' coins';
     $('#list-' + side).replaceChildren(...(list.length ? list.slice(0, 5).map(row) : [emptyCol(side)]));
   }
@@ -103,7 +103,7 @@ async function board(mkt) {
   $('#list-grad').replaceChildren(...(near.length ? near.map((c, i) => h('a', { class: 'row mrow', href: coinHref(c) },
     h('span', { class: 'rank', text: String(i + 1).padStart(2, '0') }), solAvatar(c),
     h('div', { class: 'nm' }, h('b', {}, c.symbol, ' ', h('span', { class: 'mini ' + c.side, text: c.side === 'bull' ? '▲ Bull' : '▼ Bear' })), h('small', { text: c.name })),
-    h('div', { class: 'fig' }, fmtPct(c.progress), h('small', { class: 'vol', text: fmtSol(c.raised) + ' of ' + fmtSol(c.goal) }))))
+    h('div', { class: 'fig' }, fmtPct(c.progress), h('small', { class: 'vol', text: fmtSol(c.raised, c.pair) + ' of ' + fmtSol(c.goal, c.pair) }))))
     : [h('p', { class: 'muted fs-14', style: 'padding:14px 2px', text: 'No coins on a curve yet.' })]));
   finder(coins);
 }
@@ -122,8 +122,8 @@ function finder(coins) {
       : coins.filter((c) => c.name.toLowerCase().includes(ql) || c.symbol.toLowerCase().includes(ql)).slice(0, 6);
     if (!hits.length) { say(isPubkey(q) ? 'No Janus coin at that address.' : 'No Janus coins match “' + q + '”.'); return; }
     items = hits.map((c) => h('a', { class: 'find-row', href: coinHref(c), role: 'option' }, solAvatar(c),
-      h('div', { class: 'nm' }, h('b', {}, c.symbol, c.side ? ' ' : '', c.side ? h('span', { class: 'mini ' + c.side, text: c.side === 'bull' ? '▲ Bull' : '▼ Bear' }) : ''), h('small', { text: c.name + ' · SOL' })),
-      h('div', { class: 'fig' }, fmtSol(c.mcap), h('small', { text: fmtPct(c.progress) + ' to graduation' }))));
+      h('div', { class: 'nm' }, h('b', {}, c.symbol, c.side ? ' ' : '', c.side ? h('span', { class: 'mini ' + c.side, text: c.side === 'bull' ? '▲ Bull' : '▼ Bear' }) : ''), h('small', { text: c.name + ' · ' + (c.pair ?? 'SOL') })),
+      h('div', { class: 'fig' }, fmtSol(c.mcap, c.pair), h('small', { text: fmtPct(c.progress) + ' to graduation' }))));
     active = 0; list.replaceChildren(...items); mark(); open(true);
   }
   input.addEventListener('input', run);

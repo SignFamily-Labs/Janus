@@ -115,7 +115,8 @@ export function founders(coins) {
 
 export function sideTotals(coins) {
   const out = { bull: { count: 0, raised: 0, mcap: 0 }, bear: { count: 0, raised: 0, mcap: 0 } };
-  for (const c of coins) { const s = out[c.side]; if (!s) continue; s.count++; s.raised += c.raised; s.mcap += c.mcap; }
+  // In SOL: a stock-paired coin counts at its stock's live price (and not at all while that has none).
+  for (const c of coins) { const s = out[c.side]; if (!s) continue; s.count++; s.raised += c.raisedSol ?? 0; s.mcap += c.mcapSol ?? 0; }
   return out;
 }
 
@@ -136,14 +137,15 @@ export function sideBadge(side, extra = '') {
   return h('span', { class: 'badge none', text: 'No side' });
 }
 
-// SOL amounts: compact and readable at any size.
+// Amounts in SOL, or in a coin's stock pair (unit 'NVDAx' etc.): compact and readable at any size.
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
-export function fmtSol(n) {
+export function fmtSol(n, unit = 'SOL') {
   if (n == null || Number.isNaN(n)) return 'n/a';
-  if (n === 0) return '0 SOL';
-  if (n >= 10000) return compact.format(n) + ' SOL';
-  if (n >= 1) return n.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' SOL';
-  if (n >= 0.001) return n.toLocaleString('en-US', { maximumFractionDigits: 4 }) + ' SOL';
-  return n.toPrecision(2) + ' SOL';
+  const u = ' ' + unit;
+  if (n === 0) return '0' + u;
+  if (n >= 10000) return compact.format(n) + u;
+  if (n >= 1) return n.toLocaleString('en-US', { maximumFractionDigits: 2 }) + u;
+  if (n >= 0.001) return n.toLocaleString('en-US', { maximumFractionDigits: 4 }) + u;
+  return n.toPrecision(2) + u;
 }
 export const fmtPct = (x) => (x * 100).toFixed(x < 0.1 ? 1 : 0) + '%';

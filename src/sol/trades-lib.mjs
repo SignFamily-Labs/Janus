@@ -5,8 +5,10 @@
 // events(tx), optional: the trade records the programs logged, as [{ mint, user, sol }] with sol what the trader
 // paid (buy) or got (sell), fees included. Without it, SOL falls back to the curve or pool's change.
 // tx: a parsed transaction (getParsedTransaction). venues: base58 addresses of the coin's bonding curve and, after
-// graduation, its pool (the pool's SOL sits in its wrapped-SOL token account, poolSolVault).
-export function parseTrade(tx, { mint, curve, poolSolVault, events }) {
+// graduation, its pool (the pool's SOL sits in its wrapped-SOL token account, poolSolVault). A stock-paired coin
+// holds its pair in token accounts: curveVault for the curve, poolSolVault for the pool (then the stock's account).
+// sol is then in the stock's smallest unit.
+export function parseTrade(tx, { mint, curve, curveVault = null, poolSolVault, events }) {
   if (!tx?.meta || tx.meta.err) return null;
   const keys = tx.transaction.message.accountKeys.map((k) => (typeof k === 'string' ? k : k.pubkey?.toBase58?.() ?? String(k.pubkey)));
   const trader = keys[0];
@@ -14,13 +16,15 @@ export function parseTrade(tx, { mint, curve, poolSolVault, events }) {
   const tokens = coinOf(tx.meta.postTokenBalances) - coinOf(tx.meta.preTokenBalances);
   if (tokens === 0n) return null;
   let sol = 0n;
-  const ci = keys.indexOf(curve);
-  if (ci >= 0) sol = BigInt(tx.meta.postBalances[ci]) - BigInt(tx.meta.preBalances[ci]);
-  if (sol === 0n && poolSolVault) {
-    const vi = keys.indexOf(poolSolVault);
+  const held = (vault) => {
+    const vi = keys.indexOf(vault);
     const amt = (list) => BigInt((list ?? []).find((b) => b.accountIndex === vi)?.uiTokenAmount.amount ?? 0);
-    if (vi >= 0) sol = amt(tx.meta.postTokenBalances) - amt(tx.meta.preTokenBalances);
-  }
+    return vi >= 0 ? amt(tx.meta.postTokenBalances) - amt(tx.meta.preTokenBalances) : 0n;
+  };
+  const ci = keys.indexOf(curve);
+  if (curveVault) sol = held(curveVault);
+  else if (ci >= 0) sol = BigInt(tx.meta.postBalances[ci]) - BigInt(tx.meta.preBalances[ci]);
+  if (sol === 0n && poolSolVault) sol = held(poolSolVault);
   const launch = (tx.meta.logMessages ?? []).some((l) => /Instruction: CreateV2\b|Instruction: Create\b/.test(l));
   // Prefer the program's own trade record: exact SOL paid or received, trading fees included.
   const ev = (events?.(tx) ?? []).filter((e) => e.mint === mint && e.user === trader);

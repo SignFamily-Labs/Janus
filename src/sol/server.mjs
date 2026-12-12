@@ -2,13 +2,15 @@
 // many visitors cost one chain read. Bundled into api/_gen/server.mjs for the Vercel functions; the local dev
 // server imports it directly.
 import { Connection, PublicKey } from '@solana/web3.js';
-import { NATIVE_MINT, TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from '@solana/spl-token';
-import { OnlinePumpSdk, PUMP_SDK, bondingCurvePda, canonicalPumpPoolPda, feeSharingConfigPda } from './pump.mjs';
+import { getAssociatedTokenAddressSync } from '@solana/spl-token';
+import { OnlinePumpSdk, PUMP_SDK, bondingCurvePda, feeSharingConfigPda } from './pump.mjs';
 import { upstreamFor } from './rpc-lib.mjs';
 import { buildScore, sigsSince, readTxs } from './score-lib.mjs';
 import { parseTrade } from './trades-lib.mjs';
 import { tradeEventsFor } from './trade-events.mjs';
 import { isPubkey, janusCreator } from './sol-lib.mjs';
+import { pairOf } from './pairs.mjs';
+import { poolOf } from './coins-lib.mjs';
 import { SOL_CONFIG as cfg } from './sol-config.mjs';
 
 let global = null;
@@ -52,21 +54,24 @@ async function readChart(mintStr, env) {
   let sc = null; try { sc = scAcc && PUMP_SDK.decodeSharingConfig(scAcc); } catch { /* not a sharing config */ }
   if (!sc || !curveAcc || !janusCreator(sc, cfg)) throw new NotJanus();
   const curve = PUMP_SDK.decodeBondingCurve(curveAcc), g = await pumpGlobal(conn);
-  const n = (x) => Number(String(x ?? 0));
+  const pair = pairOf(curve.quoteMint);
+  if (!pair) throw new NotJanus();
+  const n = (x) => Number(String(x ?? 0)), q = 10 ** pair.decimals;
   const supply = n(curve.tokenTotalSupply) / 1e6;
-  const poolPk = curve.complete ? canonicalPumpPoolPda(mint) : null;
-  const poolSolVault = poolPk ? getAssociatedTokenAddressSync(NATIVE_MINT, poolPk, true, TOKEN_PROGRAM_ID).toBase58() : null;
+  const poolPk = curve.complete ? poolOf(mint, pair) : null;
+  const poolSolVault = poolPk ? getAssociatedTokenAddressSync(new PublicKey(pair.mint), poolPk, true, new PublicKey(pair.program)).toBase58() : null;
+  const curveVault = pair.stock ? getAssociatedTokenAddressSync(new PublicKey(pair.mint), curvePk, true, new PublicKey(pair.program)).toBase58() : null;
   const venues = await Promise.all([curvePk, poolPk].filter(Boolean).map((a) => sigsSince(conn, a, 0, { all: true })));
   const sigs = [...new Set(venues.flatMap((v) => v.sigs))];
   const txs = await readTxs(conn, sigs);
-  const opts = { mint: mintStr, curve: curvePk.toBase58(), poolSolVault, events: tradeEventsFor({ mint: mintStr, poolPk: poolPk?.toBase58() ?? null }) };
+  const opts = { mint: mintStr, curve: curvePk.toBase58(), curveVault, poolSolVault, events: tradeEventsFor({ mint: mintStr, poolPk: poolPk?.toBase58() ?? null, quoteMint: pair.mint, decimals: pair.decimals }) };
   const trades = txs.map((tx) => parseTrade(tx, opts)).filter((t) => t && t.price != null)
     .map((t) => ({ sig: t.sig, time: t.time, price: t.price, side: t.side, launch: t.launch, sol: t.sol.toString(), trader: t.trader }));
   // The price before the first trade: the curve's starting reserves, at launch time (when the history reaches it).
   const s0 = n(curve.initialVirtualQuoteReserves) || n(g.initialVirtualSolReserves), t0 = n(g.initialVirtualTokenReserves);
   const curveHist = venues[0];
-  const start = curveHist.complete && curveHist.first && t0 ? { t: curveHist.first, price: (s0 / 1e9) / (t0 / 1e6) } : null;
-  return { at: Date.now(), mint: mintStr, supply, graduated: !!curve.complete, start, complete: venues.every((v) => v.complete), trades };
+  const start = curveHist.complete && curveHist.first && t0 ? { t: curveHist.first, price: (s0 / q) / (t0 / 1e6) } : null;
+  return { at: Date.now(), mint: mintStr, pair: pair.key, decimals: pair.decimals, supply, graduated: !!curve.complete, start, complete: venues.every((v) => v.complete), trades };
 }
 
 // ---- buyback & burn: the public books (a minute fresh) and the daily run
@@ -95,7 +100,8 @@ export async function burnsNow(env = process.env) {
       rewards: { in: s(rewards.in), split: rewards.split.slice(-60).reverse().map((x) => ({ sig: x.sig, t: x.t, buyback: s(x.buyback), pot: s(x.pot), treasury: s(x.treasury) })) },
       coins: coins.map((c) => {
         const b = led[c.mint] ?? { in: 0n, spent: 0n, available: 0n, bought: 0n, burned: 0n, teamBurned: 0n, events: [] };
-        return { mint: c.mint, symbol: c.symbol, name: c.name, image: c.image ?? null, side: c.side ?? null, launchedAt: c.launchedAt,
+        // Amounts are in the coin's pair (decimals); rate turns its units into SOL for the page's all-coin totals.
+        return { mint: c.mint, symbol: c.symbol, name: c.name, image: c.image ?? null, side: c.side ?? null, launchedAt: c.launchedAt, pair: c.pair ?? 'SOL', decimals: c.decimals ?? 9, rate: c.rate ?? null,
           in: s(b.in), spent: s(b.spent), waiting: s(b.available > 0n ? b.available : 0n), bought: s(b.bought), burned: s(b.burned), teamBurned: s(b.teamBurned), supply: s(supplyOf(c)),
           events: b.events.slice(0, 40).map((e) => ({ kind: e.kind, from: e.from ?? null, sig: e.sig, t: e.t, sol: s(e.sol), tokens: e.tokens != null ? s(e.tokens) : null })) };
       }),

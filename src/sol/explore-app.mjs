@@ -11,9 +11,9 @@ const st = { sort: 'mcap', coins: [], firsts: {} };
 function tile(c) {
   return h('a', { class: 'tile ' + c.side, href: coinHref(c) },
     h('div', { class: 'tile-top' }, solAvatar(c, 48), h('div', { class: 'nm' }, h('b', { text: c.symbol }), h('small', { text: c.name })),
-      st.firsts[c.side]?.mint === c.mint ? h('span', { class: 'badge ' + c.side, text: 'Founder' }) : null, h('span', { class: 'pill', text: 'SOL' })),
-    h('div', { class: 'tile-fig' }, h('b', { text: fmtSol(c.mcap) }), h('span', { text: c.graduated ? 'Graduated' : fmtPct(c.progress) + ' to graduation' })),
-    h('div', { class: 'tile-meta' }, h('span', { text: fmtSol(c.raised) + (c.pool ? ' in the pool' : ' in the curve') }), c.launchedAt ? h('span', { text: fmt.ago(c.launchedAt) }) : null));
+      st.firsts[c.side]?.mint === c.mint ? h('span', { class: 'badge ' + c.side, text: 'Founder' }) : null, h('span', { class: 'pill', text: c.pair ?? 'SOL' })),
+    h('div', { class: 'tile-fig' }, h('b', { text: fmtSol(c.mcap, c.pair) }), h('span', { text: c.graduated ? 'Graduated' : fmtPct(c.progress) + ' to graduation' })),
+    h('div', { class: 'tile-meta' }, h('span', { text: fmtSol(c.raised, c.pair) + (c.pool ? ' in the pool' : ' in the curve') }), c.launchedAt ? h('span', { text: fmt.ago(c.launchedAt) }) : null));
 }
 function empty(side) {
   const bull = side === 'bull';
@@ -24,7 +24,9 @@ function empty(side) {
 
 function render() {
   for (const side of ['bull', 'bear']) {
-    const list = st.coins.filter((c) => c.side === side).sort((a, b) => b[st.sort] - a[st.sort]);
+    // Market cap and SOL in the curve rank in SOL, so coins on stock pairs sit among the rest at their live value.
+    const key = { mcap: 'mcapSol', raised: 'raisedSol' }[st.sort] ?? st.sort;
+    const list = st.coins.filter((c) => c.side === side).sort((a, b) => (b[key] ?? -1) - (a[key] ?? -1));
     $('#n-' + side).textContent = list.length + (list.length === 1 ? ' coin' : ' coins');
     $('#col-' + side).replaceChildren(...(list.length ? list.map(tile) : [empty(side)]));
   }
@@ -39,7 +41,7 @@ const ROWS = [
   ['Net SOL in', (s) => s.netIn, signed, 'Bought minus sold'],
   ['Buys · sells', () => 0, (_, s) => `${s.buys} · ${s.sells}`, null], // no winner: more sells is not a win
   ['Traders', (s) => s.traders, (n) => String(n), 'Different wallets'],
-  ['Market cap', (s) => s.mcap, fmtSol, 'All coins on the side'],
+  ['Market cap', (s) => s.mcap, (n) => fmtSol(n), 'All coins on the side'],
   ['Coins', (s) => s.coins, (_, s) => s.coins + (s.graduated ? ` · ${s.graduated} graduated` : ''), null],
 ];
 function topCoin(side, t) {

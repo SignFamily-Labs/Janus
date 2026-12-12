@@ -12,6 +12,8 @@ reveal();
 
 const body = document.getElementById('books-body');
 const sol = (lamports) => fmtSol(Number(lamports) / 1e9);
+// A coin's amount in its own pair: SOL, or a stock coin's stock.
+const inPair = (c, raw) => fmtSol(Number(raw) / 10 ** (c.decimals ?? 9), c.pair ?? 'SOL');
 const tok = (raw) => formatAmount(BigInt(raw), 6, 0);
 const short = (a) => a.slice(0, 4) + '…' + a.slice(-4);
 const DAY = 864e5;
@@ -26,15 +28,17 @@ async function books() {
   const byMint = Object.fromEntries(b.coins.map((c) => [c.mint, c]));
   const J = b.janusMint ? byMint[b.janusMint] : null;
   const jsym = '$' + (J?.symbol ?? 'JANUS');
-  const sum = (k) => b.coins.reduce((t, c) => t + BigInt(c[k]), 0n);
+  // All-coin totals in SOL: a stock coin counts at its stock's live price.
+  const toSol = (c, raw) => (c.pair && c.pair !== 'SOL' ? (c.rate == null ? 0 : (Number(raw) / 10 ** c.decimals) * c.rate) : Number(raw) / 1e9);
+  const sum = (k) => b.coins.reduce((t, c) => t + toSol(c, c[k]), 0);
   const pos = (x) => (BigInt(x) > 0n ? BigInt(x) : 0n);
   const burnedAll = (c) => BigInt(c.burned) + BigInt(c.teamBurned ?? 0); // buybacks plus, for $JANUS, the team's 1%
   const pct = (c) => (Number(c.supply) ? (Number(burnedAll(c)) / Number(c.supply)) * 100 : 0);
 
   const totals = h('div', { class: 'kv books-kv' },
     h('div', {}, h('b', { text: J ? tok(burnedAll(J)) : '0' }), h('span', { text: `${jsym} burned${J ? ` · ${pct(J).toFixed(2)}% of supply` : ''}${J && BigInt(J.teamBurned ?? 0) > 0n ? `, ${tok(J.teamBurned)} by the team` : ''}` })),
-    h('div', {}, h('b', { text: sol(pos(sum('spent'))) }), h('span', { text: 'SOL used on buybacks, all coins' })),
-    h('div', {}, h('b', { text: sol(sum('waiting')) }), h('span', { text: 'Waiting for the next run, all coins' })),
+    h('div', {}, h('b', { text: fmtSol(Math.max(0, sum('spent'))) }), h('span', { text: 'SOL used on buybacks, all coins' })),
+    h('div', {}, h('b', { text: fmtSol(sum('waiting')) }), h('span', { text: 'Waiting for the next run, all coins' })),
     h('div', {}, h('b', { text: fmtSol(b.wallets.pot?.sol ?? 0) }), h('span', { text: 'In the community pot' })));
 
   const W = [
@@ -69,12 +73,12 @@ async function books() {
     const back = e.kind === 'burn' && BigInt(e.sol) < 0n; // closing the emptied token account returns its rent
     return h('tr', {}, h('td', {}, h('span', { class: 'tside ' + (e.kind === 'burn' || e.kind === 'team-burn' ? 'sell' : 'buy'), text: label[e.kind](e) })),
       h('td', {}, h('a', { href: '/coin?mint=' + e.c.mint, text: '$' + e.c.symbol })),
-      h('td', { class: 'n', text: e.kind === 'team-burn' ? '' : back ? sol(-BigInt(e.sol)) + ' back' : sol(e.sol) }),
+      h('td', { class: 'n', text: e.kind === 'team-burn' ? '' : back ? inPair(e.c, -BigInt(e.sol)) + ' back' : inPair(e.c, e.sol) }),
       h('td', { class: 'n', text: e.tokens ? tok(e.tokens) : '' }), when(e));
   };
   const activity = events.length
     ? h('div', { class: 'tscroll' }, h('table', { class: 'trades' },
-      h('thead', {}, h('tr', {}, ...['What', 'Coin', 'SOL', 'Tokens', 'When'].map((x, i) => h('th', { class: i >= 2 ? 'n' : '', text: x })))),
+      h('thead', {}, h('tr', {}, ...['What', 'Coin', 'Amount', 'Tokens', 'When'].map((x, i) => h('th', { class: i >= 2 ? 'n' : '', text: x })))),
       h('tbody', {}, ...events.map(row))))
     : h('p', { class: 'note', text: 'Nothing yet. The first run comes once a coin is 24 hours past its first trade and has 0.01 SOL waiting.' });
 
@@ -82,12 +86,12 @@ async function books() {
   const waitMs = (c) => (c.mint === b.janusMint ? b.rules.janusStartAfterHours ?? 24 : b.rules.startAfterHours ?? 24) * 36e5;
   const next = (c) => (c.launchedAt && Date.now() - c.launchedAt < waitMs(c)
     ? `starts in ${Math.ceil((c.launchedAt + waitMs(c) - Date.now()) / 36e5)} h`
-    : BigInt(c.waiting) >= 10_000_000n ? sol(c.waiting) + ', next run' : sol(c.waiting) + ' waiting');
+    : (c.pair && c.pair !== 'SOL' ? (c.rate != null && (Number(c.waiting) / 10 ** c.decimals) * c.rate >= 0.01) : BigInt(c.waiting) >= 10_000_000n) ? inPair(c, c.waiting) + ', next run' : inPair(c, c.waiting) + ' waiting');
   const perCoin = shown.length
     ? h('div', { class: 'tscroll' }, h('table', { class: 'trades' },
-      h('thead', {}, h('tr', {}, ...['Coin', 'SOL in', 'SOL used', 'Burned', 'Of supply', 'Next'].map((x, i) => h('th', { class: i ? 'n' : '', text: x })))),
+      h('thead', {}, h('tr', {}, ...['Coin', 'In', 'Used', 'Burned', 'Of supply', 'Next'].map((x, i) => h('th', { class: i ? 'n' : '', text: x })))),
       h('tbody', {}, ...shown.map((c) => h('tr', {}, h('td', {}, h('a', { href: '/coin?mint=' + c.mint, text: '$' + c.symbol })),
-        h('td', { class: 'n', text: sol(c.in) }), h('td', { class: 'n', text: sol(pos(c.spent)) }), h('td', { class: 'n', text: tok(burnedAll(c)) }),
+        h('td', { class: 'n', text: inPair(c, c.in) }), h('td', { class: 'n', text: inPair(c, pos(c.spent)) }), h('td', { class: 'n', text: tok(burnedAll(c)) }),
         h('td', { class: 'n', text: pct(c).toFixed(2) + '%' }), h('td', { class: 'n', text: next(c) }))))))
     : h('p', { class: 'note', text: 'No fees have reached the burn wallet yet.' });
 
@@ -95,7 +99,8 @@ async function books() {
     h('li', {}, h('b', { text: 'Daily, at a random hour. ' }), 'The hour changes every day and isn’t announced, so nobody can trade ahead of it. Bigger amounts are split into up to three buys.'),
     h('li', {}, h('b', { text: '24 hours after the first trade. ' }), 'A coin’s first buyback waits a day, so launch snipers can’t time it. For $JANUS, the team burns its whole 1% launch buy in two tranches before then, from the team wallet, shown here as team burns.'),
     h('li', {}, h('b', { text: '0.01 SOL minimum. ' }), 'Smaller amounts roll over to the next day, so network fees don’t eat them.'),
-    h('li', {}, h('b', { text: 'Each coin’s SOL buys only that coin, ' }), 'and what is bought is burned on chain, so the supply goes down. SOL used includes network fees, and once, on the burn wallet’s very first buy, about 0.0007 SOL of rent for its trading record.'),
+    h('li', {}, h('b', { text: 'Stock-paired coins pay in their stock. ' }), 'A coin paired with a stock earns its fees in that stock, and its buyback spends that stock on the coin. Its 0.01 SOL minimum is counted at the stock’s live price.'),
+    h('li', {}, h('b', { text: 'Each coin’s fees buy only that coin, ' }), 'and what is bought is burned on chain, so the supply goes down. SOL used includes network fees, and once, on the burn wallet’s very first buy, about 0.0007 SOL of rent for its trading record.'),
     h('li', {}, h('b', { text: 'Changes are posted first. ' }), 'The split and these rules change only after notice on this page and on X.'));
 
   body.replaceChildren(totals,

@@ -10,7 +10,7 @@ export function ticker(track, coins, trending = []) {
   const mine = (c) => h('a', { class: 'tk ours', href: coinHref(c), tabindex: '-1' },
     solAvatar(c, 20), h('b', { text: c.symbol }),
     h('span', { class: c.side === 'bull' ? 'up' : c.side === 'bear' ? 'down' : 'muted', text: c.side === 'bull' ? '▲ Bull' : c.side === 'bear' ? '▼ Bear' : 'No side' }),
-    h('span', { class: 'muted', text: fmtSol(c.mcap) }));
+    h('span', { class: 'muted', text: fmtSol(c.mcap, c.pair) }));
   const sol = (t) => h('a', { class: 'tk', href: `https://dexscreener.com/solana/${t.mint}`, target: '_blank', rel: 'noopener noreferrer nofollow', tabindex: '-1' },
     solAvatar({ image: t.icon, symbol: t.symbol }, 20), h('b', { text: t.symbol }),
     h('span', { class: changeClass(t.change24h), text: t.change24h == null ? '' : fmt.pct(t.change24h) }),

@@ -5,6 +5,8 @@
 // lamport is tied to its coin; and, for $JANUS, the rewards wallet's daily split, which sends $JANUS's buyback share.
 // Money out: the bot's buyback and burn transactions, tagged with a public memo "janus:buyback <mint>" or
 // "janus:burn <mint>". SOL used counts network fees, and the token account's rent comes back when the burn closes it.
+// A stock-paired coin's fees arrive in the stock, and its buybacks spend the stock: its books count the burn wallet's
+// stock balance instead of SOL (network fees, paid in SOL, are then left out), in the stock's smallest unit.
 
 export const RULES = {
   startAfterMs: 24 * 3600e3, // a coin's buybacks start 24 h after its first trade
@@ -39,6 +41,10 @@ const burnsIn = (tx, mint, authority = null) => {
   for (const ix of all) { const p = ix.parsed; if (p && (p.type === 'burn' || p.type === 'burnChecked') && p.info?.mint === mint && (!authority || p.info.authority === authority || p.info.multisigAuthority === authority)) n += BigInt(p.info.amount ?? p.info.tokenAmount?.amount ?? 0); }
   return n;
 };
+const tokenDelta = (tx, owner, mint) => {
+  const bal = (list) => (list ?? []).filter((b) => b.mint === mint && b.owner === owner).reduce((s, b) => s + BigInt(b.uiTokenAmount.amount), 0n);
+  return bal(tx.meta.postTokenBalances) - bal(tx.meta.preTokenBalances);
+};
 const boughtIn = (tx, mint, owner) => {
   const bal = (list) => (list ?? []).filter((b) => b.mint === mint && b.owner === owner).reduce((s, b) => s + BigInt(b.uiTokenAmount.amount), 0n);
   return bal(tx.meta.postTokenBalances) - bal(tx.meta.preTokenBalances);
@@ -46,10 +52,13 @@ const boughtIn = (tx, mint, owner) => {
 
 // txs: parsed transactions touching the burn wallet or the rewards wallet (any order, repeats fine).
 // mints: base58 mints of Janus coins. wallets: { burn, rewards?, pot?, treasury?, team? }; janusMint: $JANUS, if launched.
+// stocks: { [coin mint]: stock mint } for stock-paired coins.
 // Team burns: any burn of $JANUS signed by the team wallet (its 1% launch buy, burned in two tranches), counted apart.
 // Returns { coins: { [mint]: { in, spent, available, bought, burned, events: [...] } }, rewards: { in, split: [...] } }.
-export function readLedger(txs, { mints, wallets, janusMint = null }) {
+export function readLedger(txs, { mints, wallets, janusMint = null, stocks = {} }) {
   const set = new Set(mints), coins = {}, seen = new Set();
+  // What moved for a coin, in its pair: the burn wallet's SOL, or its balance of the coin's stock.
+  const paid = (tx, m) => (stocks[m] ? tokenDelta(tx, wallets.burn, stocks[m]) : delta(tx, wallets.burn));
   const coin = (m) => (coins[m] ??= { in: 0n, spent: 0n, bought: 0n, burned: 0n, teamBurned: 0n, events: [] });
   const rewards = { in: 0n, split: [] };
   for (const tx of [...txs].sort((a, b) => (a.blockTime ?? 0) - (b.blockTime ?? 0))) {
@@ -61,10 +70,10 @@ export function readLedger(txs, { mints, wallets, janusMint = null }) {
     if (teamBurn > 0n) {
       const c = coin(janusMint); c.teamBurned += teamBurn; c.events.push({ kind: 'team-burn', sig, t, sol: 0n, tokens: teamBurn });
     } else if (tag?.[1] === 'buyback' && set.has(tag[2])) {
-      const c = coin(tag[2]), used = -delta(tx, wallets.burn), got = boughtIn(tx, tag[2], wallets.burn);
+      const c = coin(tag[2]), used = -paid(tx, tag[2]), got = boughtIn(tx, tag[2], wallets.burn);
       c.spent += used; c.bought += got; c.events.push({ kind: 'buyback', sig, t, sol: used, tokens: got });
     } else if (tag?.[1] === 'burn' && set.has(tag[2])) {
-      const c = coin(tag[2]), used = -delta(tx, wallets.burn), n = burnsIn(tx, tag[2]);
+      const c = coin(tag[2]), used = -paid(tx, tag[2]), n = burnsIn(tx, tag[2]);
       c.spent += used; c.burned += n; c.events.push({ kind: 'burn', sig, t, sol: used, tokens: n });
     } else if (tag?.[1] === 'split' && wallets.rewards) {
       const toBurn = delta(tx, wallets.burn), toPot = wallets.pot ? delta(tx, wallets.pot) : 0n, toTreasury = wallets.treasury ? delta(tx, wallets.treasury) : 0n;
@@ -72,7 +81,7 @@ export function readLedger(txs, { mints, wallets, janusMint = null }) {
       if (janusMint && toBurn > 0n) { const c = coin(janusMint); c.in += toBurn; c.events.push({ kind: 'in', from: 'rewards', sig, t, sol: toBurn }); }
     } else if (/Instruction: DistributeCreatorFees/.test(logs)) {
       const m = keys.find((k) => set.has(k)); if (!m) continue;
-      const toBurn = delta(tx, wallets.burn);
+      const toBurn = paid(tx, m);
       if (toBurn > 0n) { const c = coin(m); c.in += toBurn; c.events.push({ kind: 'in', from: 'fees', sig, t, sol: toBurn }); }
       if (wallets.rewards && m === janusMint) { const r = delta(tx, wallets.rewards); if (r > 0n) rewards.in += r; }
     }
@@ -81,13 +90,17 @@ export function readLedger(txs, { mints, wallets, janusMint = null }) {
   return { coins, rewards };
 }
 
-// What the bot should do today for one coin. firstTradeAt: ms; available: lamports waiting; now: ms.
-// Returns { ok, why, buys: [lamports] }.
-export function planBuyback({ firstTradeAt, available, now, rules = RULES, janus = false }) {
+// What the bot should do today for one coin. firstTradeAt: ms; available: waiting, in the coin's pair; now: ms.
+// solPerUnit: for a stock coin, SOL per smallest unit of the stock, so its minimums match 0.01 / 0.05 SOL (null while
+// the stock has no price: then it waits). Returns { ok, why, buys: [amounts] }.
+export function planBuyback({ firstTradeAt, available, now, rules = RULES, janus = false, solPerUnit = undefined }) {
   const wait = janus ? rules.janusStartAfterMs : rules.startAfterMs;
   if (!firstTradeAt || now - firstTradeAt < wait) return { ok: false, why: `Buybacks start ${wait / 3600e3} hours after the first trade.`, buys: [] };
-  if (available < rules.minLamports) return { ok: false, why: 'Less than 0.01 SOL waiting: rolls over to the next day.', buys: [] };
-  const n = BigInt(Math.max(1, Math.min(rules.chunks, Number(available / rules.chunkMinLamports))));
+  if (solPerUnit === null) return { ok: false, why: 'No live price for this coin’s stock right now: waits for the next run.', buys: [] };
+  const inPair = (lamports) => (solPerUnit ? BigInt(Math.ceil(Number(lamports) / 1e9 / solPerUnit - 1e-6)) : lamports); // the 1e-6 absorbs float error
+  const min = inPair(rules.minLamports), chunkMin = inPair(rules.chunkMinLamports);
+  if (available < min) return { ok: false, why: 'Less than 0.01 SOL waiting: rolls over to the next day.', buys: [] };
+  const n = BigInt(Math.max(1, Math.min(rules.chunks, Number(available / chunkMin))));
   const each = available / n, buys = Array.from({ length: Number(n) }, (_, i) => (i === Number(n) - 1 ? available - each * (n - 1n) : each));
   return { ok: true, why: '', buys };
 }

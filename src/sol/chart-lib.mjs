@@ -1,14 +1,15 @@
 // A coin's market cap over time, from its trades: each trade's record gives the price right after it, and the price
 // holds until the next trade. Pure, so the server and the page shape the same series.
 
-// trades: [{ sig, time, price, side, sol (bigint lamports), trader, launch }]; start: { t, price } or null (the price
-// before the first trade); supply: whole tokens. Returns points oldest first: { t, mcap, sig?, side?, sol?, trader? }.
-export function chartSeries({ trades, start = null, supply }) {
+// trades: [{ sig, time, price, side, sol (bigint, smallest unit of the pair), trader, launch }]; start: { t, price } or
+// null (the price before the first trade); supply: whole tokens; decimals: the pair's (9 for SOL, 8 for a stock).
+// Returns points oldest first: { t, mcap, sig?, side?, sol?, trader? }, in pair units.
+export function chartSeries({ trades, start = null, supply, decimals = 9 }) {
   const seen = new Set(), pts = [];
   for (const x of trades) {
     if (!x || x.price == null || seen.has(x.sig)) continue;
     seen.add(x.sig);
-    pts.push({ t: x.time, mcap: x.price * supply, sig: x.sig, side: x.launch ? 'launch' : x.side, sol: Number(x.sol) / 1e9, trader: x.trader });
+    pts.push({ t: x.time, mcap: x.price * supply, sig: x.sig, side: x.launch ? 'launch' : x.side, sol: Number(x.sol) / 10 ** decimals, trader: x.trader });
   }
   pts.sort((a, b) => a.t - b.t || 0);
   if (start && start.price != null && (!pts.length || start.t <= pts[0].t)) pts.unshift({ t: start.t, mcap: start.price * supply, side: 'start' });
