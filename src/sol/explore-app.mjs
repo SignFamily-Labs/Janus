@@ -66,9 +66,9 @@ function renderScore(d) {
   $('#score-at').textContent = 'Updated ' + new Date(d.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   $('#score').hidden = false;
 }
-function loadScore() {
+function loadScore(retry = true) {
   fetch('/api/sol/score').then((r) => (r.ok ? r.json() : Promise.reject(new Error('score ' + r.status)))).then(renderScore)
-    .catch((e) => { console.warn(e.message); }); // the board still works without it
+    .catch((e) => { console.warn(e.message); if (retry) setTimeout(() => loadScore(false), 3000); }); // the board works without it
 }
 loadScore();
 setInterval(() => { if (!document.hidden) loadScore(); }, 60_000);

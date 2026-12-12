@@ -40,7 +40,8 @@ await build({
   target: 'node18',
   outfile: 'api/_gen/score-server.mjs',
   external: ['bufferutil', 'utf-8-validate', 'encoding'], // optional speedups some packages try to load
-  banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
+  // CommonJS names some bundled packages still use (require, __filename, __dirname), defined for the ESM bundle.
+  banner: { js: "import { createRequire as __cr } from 'node:module'; import { fileURLToPath as __fu } from 'node:url'; import { dirname as __dn } from 'node:path'; const require = __cr(import.meta.url); const __filename = __fu(import.meta.url); const __dirname = __dn(__filename);" },
   legalComments: 'none',
   logLevel: 'error',
 });
