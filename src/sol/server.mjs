@@ -109,7 +109,7 @@ export async function burnsNow(env = process.env) {
 export const runHour = (day, secret) => createHash('sha256').update(day + ':' + secret).digest()[0] % 24;
 // A key as Phantom exports it (one base58 string) or as a key file holds it (a JSON list of 64 numbers).
 export function keyFrom(v) {
-  const t = String(v ?? '').trim();
+  const t = String(v ?? '').trim().replace(/^["']|["']$/g, '').trim(); // pasted with quotes is fine too
   if (!t) return null;
   try { return Keypair.fromSecretKey(t.startsWith('[') ? Uint8Array.from(JSON.parse(t)) : bs58.decode(t)); }
   catch { throw Object.assign(new Error('A wallet key in the settings is not readable'), { code: 'BAD_KEY' }); }
@@ -117,9 +117,14 @@ export function keyFrom(v) {
 
 // Whether the bot is set up, as yes/no only: never a key, never part of one.
 export function botStatus(env = process.env) {
-  const match = (v, addr) => { try { const k = keyFrom(v); return k ? (addr ? k.publicKey.toBase58() === addr : false) : null; } catch { return false; } };
-  const burn = match(env.BURN_KEY, cfg.burn), rewards = match(env.REWARDS_KEY, cfg.rewards);
-  return { secret: !!env.CRON_SECRET, burnKey: burn, rewardsKey: rewards, ready: !!env.CRON_SECRET && burn === true };
+  // ok | missing | other-wallet | phrase (a recovery phrase, not a private key) | unreadable
+  const check = (v, addr) => {
+    if (!String(v ?? '').trim()) return 'missing';
+    if (/\s/.test(String(v).trim())) return 'phrase';
+    try { return keyFrom(v).publicKey.toBase58() === addr ? 'ok' : 'other-wallet'; } catch { return 'unreadable'; }
+  };
+  const burn = check(env.BURN_KEY, cfg.burn), rewards = check(env.REWARDS_KEY, cfg.rewards);
+  return { secret: !!env.CRON_SECRET, burnKey: burn, rewardsKey: rewards, ready: !!env.CRON_SECRET && burn === 'ok' };
 }
 const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 

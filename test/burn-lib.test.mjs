@@ -104,7 +104,10 @@ test('bot keys: Phantom text or key-file list; status says yes/no only', async (
   assert.equal(keyFrom(''), null);
   assert.throws(() => keyFrom('not a key'), /not readable/);
   const st = botStatus({ CRON_SECRET: 's', BURN_KEY: bs58.encode(k.secretKey) });
-  assert.deepEqual(st, { secret: true, burnKey: false, rewardsKey: null, ready: false }); // a key, but not the burn wallet's
+  assert.deepEqual(st, { secret: true, burnKey: 'other-wallet', rewardsKey: 'missing', ready: false }); // a key, but not the burn wallet's
+  assert.equal(keyFrom('"' + bs58.encode(k.secretKey) + '"').publicKey.toBase58(), k.publicKey.toBase58());
+  assert.equal(botStatus({ BURN_KEY: 'word '.repeat(12) }).burnKey, 'phrase');
+  assert.equal(botStatus({ BURN_KEY: 'zzzz' }).burnKey, 'unreadable');
   assert.ok(!JSON.stringify(st).includes(bs58.encode(k.secretKey).slice(0, 8)));
   assert.equal(botStatus({}).ready, false);
   assert.ok(SOL_CONFIG.burn);
