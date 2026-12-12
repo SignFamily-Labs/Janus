@@ -1,7 +1,7 @@
 // Janus on Solana: the launch page. Bundled to site/app/launch.js.
 import { page } from './page.mjs';
 import xs from './xstocks.json' with { type: 'json' };
-import { Keypair, PublicKey, Transaction, ComputeBudgetProgram } from '@solana/web3.js';
+import { Keypair, PublicKey, Transaction, TransactionMessage, VersionedTransaction, ComputeBudgetProgram } from '@solana/web3.js';
 import BN from 'bn.js';
 import { PUMP_SDK, computeFeesBps, getBuyTokenAmountFromSolAmount, getBuySolAmountFromTokenAmount } from '@pump-fun/pump-sdk';
 import { NATIVE_MINT } from '@solana/spl-token';
@@ -155,12 +155,21 @@ async function onLaunch() {
     const createIxs = fb.lamports
       ? await PUMP_SDK.createV2AndBuyInstructions({ global: st.pump, mint: mint.publicKey, name: meta.name, symbol: meta.symbol, uri, creator: owner, user: owner, amount: new BN(fb.tokens.toString()), solAmount: new BN(fb.lamports.toString()), mayhemMode: false })
       : [await PUMP_SDK.createV2Instruction({ mint: mint.publicKey, name: meta.name, symbol: meta.symbol, uri, creator: owner, user: owner, mayhemMode: false })];
-    const create = new Transaction().add(ComputeBudgetProgram.setComputeUnitLimit({ units: fb.lamports ? 400_000 : 300_000 }), ...createIxs);
+    // We set the priority fee ourselves, so wallets have no reason to edit the transaction.
+    const budget = [ComputeBudgetProgram.setComputeUnitLimit({ units: fb.lamports ? 400_000 : 300_000 }), ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_MICROLAMPORTS })];
     const split = await splitTx(mint.publicKey, owner, shares);
     const { blockhash, lastValidBlockHeight } = await st.conn.getLatestBlockhash('confirmed');
-    for (const tx of [create, split]) { tx.feePayer = owner; tx.recentBlockhash = blockhash; }
-    create.partialSign(mint);
+    split.feePayer = owner; split.recentBlockhash = blockhash;
+    // The launch refers to the accounts every launch shares through Janus's lookup table: without it a launch with a
+    // first buy and a long name or link is over Solana's 1,232-byte limit.
+    const table = await lookupTable();
+    const create = table
+      ? new VersionedTransaction(new TransactionMessage({ payerKey: owner, recentBlockhash: blockhash, instructions: [...budget, ...createIxs] }).compileToV0Message([table]))
+      : Object.assign(new Transaction().add(...budget, ...createIxs), { feePayer: owner, recentBlockhash: blockhash });
+    // The wallet signs first, then the new coin's key. Wallets such as Phantom may add a priority fee while
+    // signing, which changes the transaction; a coin signature made before that would no longer match.
     const [signedCreate, signedSplit] = await solWallet.signAll([create, split]);
+    if (signedCreate instanceof VersionedTransaction) signedCreate.sign([mint]); else signedCreate.partialSign(mint);
     log('Creating the coin…');
     const sig = await sendOk(signedCreate, blockhash, lastValidBlockHeight);
     log('Locking the fee split…');
@@ -171,8 +180,17 @@ async function onLaunch() {
   } catch (e) {
     console.error(e);
     const known = /Image|Name|Symbol|side|upload/i.test(e.message);
-    log(known ? e.message : solRefusal(e).replace('trade', 'launch').replace('Nothing was traded', 'Nothing was launched'), 'bad');
+    log(known ? e.message : [solRefusal(e).replace('trade', 'launch').replace('Nothing was traded', 'Nothing was launched'), errDetail(e)], 'bad');
   } finally { st.busy = false; refresh(); }
+}
+
+// The raw reason, small, under the plain message: enough to tell what went wrong when someone reports it.
+function errDetail(e) {
+  const logs = e?.logs ?? e?.transactionLogs ?? [];
+  const line = String(e?.message ?? e ?? '').split('\n').find((l) => l.trim() && !/^Simulation failed\.?$/.test(l.trim())) ?? '';
+  const prog = [].concat(logs).find((l) => /Error|failed/i.test(l)) ?? '';
+  const text = [line, prog].filter(Boolean).join(' · ').slice(0, 220);
+  return text ? h('small', { class: 'errwhy', text: 'Details: ' + text }) : '';
 }
 
 // The optional first buy: SOL typed in, tokens it buys on a fresh curve (fees included), and the share of supply.
@@ -187,6 +205,15 @@ function firstBuy() {
   const pct = Number((tokens * 1_000_000n) / BigInt(st.pump.tokenTotalSupply.toString())) / 10_000;
   if (pct > FIRST_BUY_MAX_PCT) return { lamports: 0n, err: `That buys ${+pct.toFixed(1)}% of the supply. Keep the first buy at ${FIRST_BUY_MAX_PCT}% or less.` };
   return { lamports, tokens, pct };
+}
+
+const PRIORITY_MICROLAMPORTS = 50_000; // × 400k compute units ≈ 0.00002 SOL
+
+let lut;
+function lookupTable() {
+  if (!st.cfg.lut) return null;
+  lut ??= st.conn.getAddressLookupTable(new PublicKey(st.cfg.lut)).then((r) => r.value).catch((e) => { lut = null; throw e; });
+  return lut;
 }
 
 async function splitTx(mint, owner, shares) {
