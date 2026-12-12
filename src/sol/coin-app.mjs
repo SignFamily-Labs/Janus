@@ -9,7 +9,7 @@ import { h, fmt } from '../../site/js/common.js';
 import { parseTrade, mergeTrades } from './trades-lib.mjs';
 import { parseAmount, formatAmount, minOut } from '../trade-lib.mjs';
 import { SIDE_LABEL, isPubkey, solRefusal, SOL_RESERVE, janusCreator, curveStats, DEFAULT_SPLIT } from './sol-lib.mjs';
-import { solContext, pumpGlobal, rpcConnection, sendAndConfirm, latestBlockhash, expiredText, errDetail } from './board.mjs';
+import { solContext, pumpGlobal, rpcConnection, sendAndConfirm, signFresh, expiredText, errDetail } from './board.mjs';
 import { coinInfos } from './chain.mjs';
 import { solWallet } from './wallet.mjs';
 import { solConnect } from './header.mjs';
@@ -392,14 +392,12 @@ async function trade() {
         const ata = await st.sdk.fetchBuyState(st.mint, owner, st.tokenProgram);
         return PUMP_SDK.buyInstructions({ global: st.global, bondingCurveAccountInfo: ata.bondingCurveAccountInfo, bondingCurve: ata.bondingCurve, associatedUserAccountInfo: ata.associatedUserAccountInfo, mint: st.mint, user: owner, amount: new BN(q.out.toString()), solAmount: new BN(amt.toString()), slippage: slip, tokenProgram: st.tokenProgram });
       })();
-    const tx = new Transaction().add(ComputeBudgetProgram.setComputeUnitLimit({ units: st.pool ? 400_000 : 300_000 }), ...ixs);
-    tx.feePayer = owner;
-    const bh = await latestBlockhash(st.conn);
-    tx.recentBlockhash = bh.blockhash;
+    const build = (bh) => [Object.assign(new Transaction().add(ComputeBudgetProgram.setComputeUnitLimit({ units: st.pool ? 400_000 : 300_000 }), ...ixs), { feePayer: owner, recentBlockhash: bh.blockhash })];
     setStatus(`Confirm the trade in ${solWallet.name}…`);
-    const asked = performance.now();
-    const [signed] = await solWallet.signAll([tx]);
-    approvedIn = (performance.now() - asked) / 1000;
+    const got = await signFresh(st.conn, build, (txs) => solWallet.signAll(txs),
+      (secs) => setStatus(`That approval took ${Math.round(secs)} seconds, longer than the network allows. Approve once more in ${solWallet.name}, right away.`));
+    const [signed] = got.signed, bh = got.bh;
+    approvedIn = got.approvedIn;
     setStatus('Sent. Waiting for it to land…');
     const { sig, slot } = await sendAndConfirm(st.conn, signed, bh);
     setStatus([`${sell ? 'Sold' : 'Bought'}. `, h('a', { href: ex('tx', sig), target: '_blank', rel: 'noopener noreferrer', text: 'View transaction ↗' })], 'ok');
@@ -407,7 +405,7 @@ async function trade() {
     await loadPool(slot); paintStats(); loadHolders(); loadTrades();
   } catch (e) {
     console.error(e);
-    const late = /blockhash|expired|block height exceeded/i.test(String(e?.message)) ? expiredText(approvedIn) : null;
+    const late = /blockhash|expired|block height exceeded/i.test(String(e?.message)) ? expiredText(e?.approvedIn ?? approvedIn) : null;
     setStatus([late ?? solRefusal(e), errDetail(e)], 'bad');
   }
   st.busy = false;

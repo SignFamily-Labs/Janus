@@ -8,7 +8,7 @@ import { h, $ } from '../../site/js/common.js';
 import { solRefusal, DEFAULT_SPLIT } from './sol-lib.mjs';
 import { solWallet } from './wallet.mjs';
 import { solConnect, notice } from './header.mjs';
-import { sendAndConfirm, latestBlockhash, solContext, janusCoins, coinHref, solAvatar, sideBadge, fmtSol, fmtPct } from './board.mjs';
+import { sendAndConfirm, signFresh, solContext, janusCoins, coinHref, solAvatar, sideBadge, fmtSol, fmtPct } from './board.mjs';
 
 page('/me');
 const body = $('#body');
@@ -85,11 +85,8 @@ async function claim(c, btn) {
   try {
     const owner = new PublicKey(solWallet.account);
     const res = await sdk.buildDistributeCreatorFeesInstructions(new PublicKey(c.mint), { payer: owner });
-    const tx = new Transaction().add(...res.instructions);
-    tx.feePayer = owner;
-    const bh = await latestBlockhash(conn), { blockhash } = bh;
-    tx.recentBlockhash = blockhash;
-    const [signed] = await solWallet.signAll([tx]);
+    const { signed: [signed], bh } = await signFresh(conn, ({ blockhash }) => [Object.assign(new Transaction().add(...res.instructions), { feePayer: owner, recentBlockhash: blockhash })],
+      (txs) => solWallet.signAll(txs), () => { btn.textContent = 'Approve once more…'; });
     btn.textContent = 'Paying out…';
     const { sig } = await sendAndConfirm(conn, signed, bh);
     notice([c.graduated ? `Paid out $${c.symbol}'s fees, including the pool's, to all three wallets. ` : `Paid out $${c.symbol}'s fees: about ${fmtSol(c.creatorFee)} to you. `, h('a', { href: `${cfg.explorer}/tx/${sig}${cfg.net === 'devnet' ? '?cluster=devnet' : ''}`, target: '_blank', rel: 'noopener noreferrer', text: 'View transaction ↗' })], 'ok');

@@ -11,7 +11,7 @@ import { coinFace } from '../../site/js/coin-mark.js';
 import { SOCIAL_ICONS } from '../../site/js/social-icons.js';
 import { cleanSocial } from '../launch-lib.mjs';
 import { buildMetadata, SIDE_LABEL, solRefusal, janusShares, DEFAULT_SPLIT, curveStats } from './sol-lib.mjs';
-import { sideBadge, solContext, pumpGlobal, sendAndConfirm, latestBlockhash, errDetail } from './board.mjs';
+import { sideBadge, solContext, pumpGlobal, sendAndConfirm, latestBlockhash, signFresh, expiredText, errDetail } from './board.mjs';
 import { solWallet } from './wallet.mjs';
 import { solConnect } from './header.mjs';
 
@@ -157,18 +157,19 @@ async function onLaunch() {
       : [await PUMP_SDK.createV2Instruction({ mint: mint.publicKey, name: meta.name, symbol: meta.symbol, uri, creator: owner, user: owner, mayhemMode: false })];
     // We set the priority fee ourselves, so wallets have no reason to edit the transaction.
     const budget = [ComputeBudgetProgram.setComputeUnitLimit({ units: fb.lamports ? 400_000 : 300_000 }), ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_MICROLAMPORTS })];
-    const split = await splitTx(mint.publicKey, owner, shares);
-    const bh = await latestBlockhash(st.conn), { blockhash, lastValidBlockHeight } = bh;
-    split.feePayer = owner; split.recentBlockhash = blockhash;
+    const splitIxs = (await splitTx(mint.publicKey, owner, shares)).instructions;
     // The launch refers to the accounts every launch shares through Janus's lookup table: without it a launch with a
     // first buy and a long name or link is over Solana's 1,232-byte limit.
     const table = await lookupTable();
-    const create = table
-      ? new VersionedTransaction(new TransactionMessage({ payerKey: owner, recentBlockhash: blockhash, instructions: [...budget, ...createIxs] }).compileToV0Message([table]))
-      : Object.assign(new Transaction().add(...budget, ...createIxs), { feePayer: owner, recentBlockhash: blockhash });
+    const build = ({ blockhash }) => [
+      table
+        ? new VersionedTransaction(new TransactionMessage({ payerKey: owner, recentBlockhash: blockhash, instructions: [...budget, ...createIxs] }).compileToV0Message([table]))
+        : Object.assign(new Transaction().add(...budget, ...createIxs), { feePayer: owner, recentBlockhash: blockhash }),
+      Object.assign(new Transaction().add(...splitIxs), { feePayer: owner, recentBlockhash: blockhash })];
     // The wallet signs first, then the new coin's key. Wallets such as Phantom may add a priority fee while
     // signing, which changes the transaction; a coin signature made before that would no longer match.
-    const [walletCreate, signedSplit] = await solWallet.signAll([create, split]);
+    const { signed: [walletCreate, signedSplit], bh } = await signFresh(st.conn, build, (txs) => solWallet.signAll(txs),
+      (secs) => log(`That approval took ${Math.round(secs)} seconds, longer than the network allows. Approve once more in ${solWallet.name}, right away.`));
     // Wallets hand back their own copy of the transaction (Phantom uses its own library), so rebuild it as ours
     // from its bytes before adding the coin's signature. Keeps the wallet's signature and any edits it made.
     const signedCreate = ownCopy(walletCreate);
@@ -183,7 +184,8 @@ async function onLaunch() {
   } catch (e) {
     console.error(e);
     const known = /Image|Name|Symbol|side|upload/i.test(e.message);
-    log(known ? e.message : [solRefusal(e).replace('trade', 'launch').replace('Nothing was traded', 'Nothing was launched'), errDetail(e)], 'bad');
+    const late = /blockhash|expired|block height exceeded/i.test(String(e?.message)) ? expiredText(e?.approvedIn ?? 0) : null;
+    log(known ? e.message : [late ?? solRefusal(e).replace('trade', 'launch').replace('Nothing was traded', 'Nothing was launched'), errDetail(e)], 'bad');
   } finally { st.busy = false; refresh(); }
 }
 
@@ -243,10 +245,9 @@ function showRetry(mint, owner, shares, meta, sig) {
   btn.addEventListener('click', async () => {
     btn.disabled = true; btn.textContent = 'Confirm in wallet…';
     try {
-      const tx = await splitTx(mint, owner, shares);
-      const bh = await latestBlockhash(st.conn), { blockhash } = bh;
-      tx.feePayer = owner; tx.recentBlockhash = blockhash;
-      const [signed] = await solWallet.signAll([tx]);
+      const ixs = (await splitTx(mint, owner, shares)).instructions;
+      const { signed: [signed], bh } = await signFresh(st.conn, ({ blockhash }) => [Object.assign(new Transaction().add(...ixs), { feePayer: owner, recentBlockhash: blockhash })],
+        (txs) => solWallet.signAll(txs), () => { btn.textContent = 'Approve once more…'; });
       btn.textContent = 'Saving…';
       showDone(mint, meta, sig, await sendOk(signed, bh));
     } catch (e) { console.error(e); log(solRefusal(e).replace('The trade did not go through. Nothing was traded.', 'The fee split did not save.'), 'bad'); btn.disabled = false; btn.textContent = 'Finish setup'; }

@@ -27,9 +27,29 @@ export async function latestBlockhash(conn) {
 
 // Plain words when a signed transaction runs out of time; approvedIn: seconds the wallet took.
 export function expiredText(approvedIn) {
-  return approvedIn > 40
-    ? `The approval took ${Math.round(approvedIn)} seconds, and a Solana transaction is only valid for about a minute. Nothing was sent through. Try again and approve right away.`
+  return approvedIn > 25
+    ? `The approval took ${Math.round(approvedIn)} seconds, longer than the network allows (about 40 seconds on devnet, a minute on mainnet). Nothing was sent. Try again and approve right away.`
     : null;
+}
+
+// Build, then have the wallet sign. A transaction is valid for 150 blocks: about 40 s on devnet, a minute on
+// mainnet. If the approval ran out the clock, build again with a fresh time stamp and ask once more, rather than
+// send something that can't land. build(bh) returns the transactions; sign(txs) returns them signed.
+// Returns { signed, bh }. onAgain(seconds) tells the visitor to approve again.
+const LAND_MARGIN = 25; // blocks still needed after signing to send and land (about 6 s on devnet)
+export async function signFresh(conn, build, sign, onAgain) {
+  let approvedIn = 0;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const bh = await latestBlockhash(conn);
+    const txs = await build(bh);
+    const asked = performance.now();
+    const signed = await sign(txs);
+    approvedIn = (performance.now() - asked) / 1000;
+    const height = await conn.getBlockHeight('confirmed');
+    if (height < bh.lastValidBlockHeight - LAND_MARGIN) return { signed, bh, approvedIn };
+    if (attempt === 0) onAgain?.(approvedIn);
+  }
+  throw Object.assign(new Error('block height exceeded'), { approvedIn });
 }
 
 // The raw reason, small, under the plain message: enough to tell what went wrong when someone reports it.
