@@ -1,5 +1,6 @@
 // Janus on Solana: the launch page. Bundled to site/app/launch.js.
 import { page } from './page.mjs';
+import xs from './xstocks.json' with { type: 'json' };
 import { Keypair, PublicKey, Transaction, ComputeBudgetProgram } from '@solana/web3.js';
 import BN from 'bn.js';
 import { PUMP_SDK, computeFeesBps, getBuyTokenAmountFromSolAmount, getBuySolAmountFromTokenAmount } from '@pump-fun/pump-sdk';
@@ -59,11 +60,20 @@ async function feeFacts() {
   $('pv-grad').textContent = '≈ ' + (goal < 10 ? goal.toFixed(2) : Math.round(goal)) + ' SOL raised';
 }
 
-// Every Janus coin trades against SOL.
+// SOL now. Stock pairs: the tokenized stocks the launch program accepts as a pair on mainnet (checked 2026-12-12
+// against its live list); devnet has none, so they open with the mainnet launch.
+const STOCK_PAIRS = ['NVDAx', 'TSLAx', 'SPYx', 'AAPLx', 'QQQx', 'MSTRx', 'COINx', 'HOODx', 'GOOGLx', 'METAx', 'AMZNx', 'MSFTx', 'PLTRx', 'CRCLx', 'GMEx', 'GLDx', 'AVGOx', 'MCDx', 'KOx', 'DFDVx'];
+const STOCK_NAME = { SPYx: 'S&P 500', QQQx: 'Nasdaq 100', GLDx: 'Gold', MCDx: "McDonald's", KOx: 'Coca-Cola', GMEx: 'GameStop', DFDVx: 'DeFi Dev' };
+const STOCKS = STOCK_PAIRS.map((k) => ({ key: k, name: STOCK_NAME[k] ?? xs.stocks.find((s) => s[0] === k)?.[1]?.replace(/ (Inc|Corp|Corporation)\.?$/, '') ?? k }));
 function renderPairs() {
-  const chip = h('button', { type: 'button', class: 'chip', 'data-key': 'SOL', 'aria-pressed': 'true' }, 'SOL');
-  $('pairs').replaceChildren(h('div', { class: 'pgroup' }, h('span', { class: 'pgroup-k', text: 'Crypto' }), h('div', { class: 'chips' }, chip)));
-  $('pairnote').textContent = 'Every Janus coin trades against SOL, and its fees are paid in SOL.';
+  const chip = (key, label, code, live) => h('button', { type: 'button', class: 'chip', 'data-key': key, disabled: live ? null : true, title: live ? null : 'Opens with the mainnet launch', 'aria-pressed': String(key === st.pair), onclick: live ? () => { st.pair = key; refresh(); } : null }, label, code ? h('small', { text: code }) : null);
+  const group = (k, items) => h('div', { class: 'pgroup' }, h('span', { class: 'pgroup-k', text: k }), h('div', { class: 'chips' }, ...items));
+  $('pairs').replaceChildren(
+    group('Crypto', [chip('SOL', 'SOL', null, true)]),
+    group('Stocks', STOCKS.map((s) => chip(s.key, s.name, s.key, false))));
+  $('pairnote').textContent = st.cfg.net === 'devnet'
+    ? 'Devnet pairs with SOL only. Stock pairs open with the mainnet launch: pair a Bull or Bear coin with Tesla, NVIDIA, the S&P 500 and more.'
+    : 'Stock pairs open soon. Until then every coin trades against SOL.';
 }
 
 const SOCIALS = ['twitter', 'telegram', 'website', 'discord'];
