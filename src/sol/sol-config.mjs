@@ -10,7 +10,7 @@ export const SOL_CONFIG = {
   "janus": "32Di26YKqGry2XArzvoyAQgXH59cvQdX3d3Q4GGNARP5",
   "burn": "CdPt3RhxmgkMa4apph1i4bzjq5eqEp4btEwuHgE9an6J",
   "treasury": "32Di26YKqGry2XArzvoyAQgXH59cvQdX3d3Q4GGNARP5",
-  "rewards": "3gEDVgnDi5vfqiY1kXPXa88MG1tivKQ3YGy9fHUVN66T",
+  "rewards": "2BamcYdXZz9P7j7mQaWFaf4pN7bRjA3DpGfhhgJMDwJm",
   "pot": "6D4zTsXTvSTsGdQUwwu5aQSJTtbTjq4GtUkx8CmSWiAT",
   "janusMint": null
 };
