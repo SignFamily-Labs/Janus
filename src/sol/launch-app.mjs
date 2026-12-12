@@ -1,7 +1,10 @@
 // Janus on Solana: the launch page. Bundled to site/app/launch.js.
 import { page } from './page.mjs';
 import { Keypair, PublicKey, Transaction, ComputeBudgetProgram } from '@solana/web3.js';
-import { PUMP_SDK, computeFeesBps } from '@pump-fun/pump-sdk';
+import BN from 'bn.js';
+import { PUMP_SDK, computeFeesBps, getBuyTokenAmountFromSolAmount, getBuySolAmountFromTokenAmount } from '@pump-fun/pump-sdk';
+import { NATIVE_MINT } from '@solana/spl-token';
+import { parseAmount, formatAmount } from '../trade-lib.mjs';
 import { h } from '../../site/js/common.js';
 import { coinFace } from '../../site/js/coin-mark.js';
 import { SOCIAL_ICONS } from '../../site/js/social-icons.js';
@@ -29,6 +32,7 @@ async function init() {
   $('image').addEventListener('change', (e) => { st.image = e.target.files[0] ?? null; refresh(); });
   $('launch').addEventListener('click', onLaunch);
   renderPairs();
+  $('firstbuy').addEventListener('input', refresh);
   feeFacts().catch((e) => { console.error(e); $('pv-fee').textContent = 'n/a'; $('pv-share').textContent = '60% of it'; $('pv-grad').textContent = 'When the curve fills'; });
   window.addEventListener('janus:solwallet', refresh);
   await solWallet.restore();
@@ -37,8 +41,16 @@ async function init() {
 
 // Fee facts for the preview card, from the program's live settings for a brand-new curve.
 async function feeFacts() {
-  const global = await pumpGlobal();
-  const feeConfig = await st.sdk.fetchFeeConfig().catch(() => null);
+  const global = st.pump = await pumpGlobal();
+  const feeConfig = st.feeConfig = await st.sdk.fetchFeeConfig().catch(() => null);
+  // First-buy shortcuts by share of supply, priced on this network's curve.
+  const supply = BigInt(global.tokenTotalSupply.toString());
+  $('fbchips').replaceChildren(...[1, 2, 5].map((p) => {
+    const lamports = BigInt(getBuySolAmountFromTokenAmount({ global, feeConfig, mintSupply: null, bondingCurve: null, amount: new BN(((supply * BigInt(p)) / 100n).toString()), quoteMint: NATIVE_MINT }).toString());
+    const sol = formatAmount(((lamports + 99_999n) / 100_000n) * 100_000n, 9, 4).replace(/,/g, ''); // round up, so 1% buys at least 1%
+    return h('button', { type: 'button', class: 'chip', onclick: () => { $('firstbuy').value = sol; refresh(); } }, p + '%', h('small', { text: sol + ' SOL' }));
+  }));
+  refresh();
   const f = computeFeesBps({ global, feeConfig, mintSupply: global.tokenTotalSupply, virtualQuoteReserves: global.initialVirtualSolReserves, virtualTokenReserves: global.initialVirtualTokenReserves });
   const bps = Number(f.creatorFeeBps.toString());
   $('pv-fee').textContent = +(bps / 100).toFixed(3) + '% of volume';
@@ -81,6 +93,12 @@ function refresh() {
   $('socnote').textContent = soc.bad.join('. ');
   $('pv-links').replaceChildren(...SOCIALS.filter((k) => soc.links[k]).map((k) => h('span', { class: 'pv-link', text: SOC_LABEL[k] })));
   st.links = soc.links;
+  const fb = firstBuy();
+  $('pv-buy').textContent = fb.err ? '…' : fb.lamports ? (fb.pct != null ? `${+fb.pct.toFixed(2)}% of supply` : $('firstbuy').value.trim() + ' SOL') : 'None';
+  $('fbnote').textContent = fb.err ?? (fb.lamports && fb.tokens != null
+    ? `About ${formatAmount(fb.tokens, 6, 0)} $${sy || 'COIN'}, ${+fb.pct.toFixed(2)}% of the 1B supply, plus the trading fee. Public on chain like every buy.`
+    : 'Buy your own coin in the launch itself, at the opening price, before anyone else can. Public on chain like every buy.');
+  $('firstbuy').toggleAttribute('aria-invalid', !!fb.err);
   const need = [], at = [];
   const miss = (label, id) => { need.push(label); at.push(id); };
   if (!st.side) miss('pick a side', 'side-bull');
@@ -89,6 +107,7 @@ function refresh() {
   if (!st.image) miss('an image', 'image');
   if (st.image && st.image.size > 2 * 1024 * 1024) miss('a smaller image (2 MB max)', 'image');
   if (soc.bad.length) miss('fix the links', 'soc-' + SOCIALS.find((k) => $('soc-' + k).getAttribute('aria-invalid') === 'true'));
+  if (fb.err) miss('fix the first buy', 'firstbuy');
   if (!$('risk').checked) miss('tick the risk note', 'risk');
   st.need = at;
   const b = $('launch');
@@ -121,8 +140,12 @@ async function onLaunch() {
     const owner = new PublicKey(solWallet.account);
     const shares = janusShares({ janus: st.cfg.janus, burn: st.cfg.burn, creator: owner.toBase58() }).map((x) => ({ ...x, address: new PublicKey(x.address) }));
     // 1) create the coin. 2) lock the creator fee split: Janus 10, burn 30, creator 60. Too big for one transaction.
-    const create = new Transaction().add(ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }),
-      await PUMP_SDK.createV2Instruction({ mint: mint.publicKey, name: meta.name, symbol: meta.symbol, uri, creator: owner, user: owner, mayhemMode: false }));
+    // With a first buy, the buy rides in the create transaction, so nobody can buy before the creator.
+    const fb = firstBuy();
+    const createIxs = fb.lamports
+      ? await PUMP_SDK.createV2AndBuyInstructions({ global: st.pump, mint: mint.publicKey, name: meta.name, symbol: meta.symbol, uri, creator: owner, user: owner, amount: new BN(fb.tokens.toString()), solAmount: new BN(fb.lamports.toString()), mayhemMode: false })
+      : [await PUMP_SDK.createV2Instruction({ mint: mint.publicKey, name: meta.name, symbol: meta.symbol, uri, creator: owner, user: owner, mayhemMode: false })];
+    const create = new Transaction().add(ComputeBudgetProgram.setComputeUnitLimit({ units: fb.lamports ? 400_000 : 300_000 }), ...createIxs);
     const split = await splitTx(mint.publicKey, owner, shares);
     const { blockhash, lastValidBlockHeight } = await st.conn.getLatestBlockhash('confirmed');
     for (const tx of [create, split]) { tx.feePayer = owner; tx.recentBlockhash = blockhash; }
@@ -140,6 +163,20 @@ async function onLaunch() {
     const known = /Image|Name|Symbol|side|upload/i.test(e.message);
     log(known ? e.message : solRefusal(e).replace('trade', 'launch').replace('Nothing was traded', 'Nothing was launched'), 'bad');
   } finally { st.busy = false; refresh(); }
+}
+
+// The optional first buy: SOL typed in, tokens it buys on a fresh curve (fees included), and the share of supply.
+const FIRST_BUY_MAX_PCT = 20; // a creator holding more than this would put buyers off and is likely a typo
+function firstBuy() {
+  const raw = $('firstbuy').value.trim();
+  if (!raw || Number(raw) === 0) return { lamports: 0n };
+  const lamports = parseAmount(raw, 9);
+  if (!lamports) return { lamports: 0n, err: 'Enter the first buy as a SOL amount, like 0.5.' };
+  if (!st.pump) return { lamports, tokens: null, pct: null, err: 'Loading the curve price…' };
+  const tokens = BigInt(getBuyTokenAmountFromSolAmount({ global: st.pump, feeConfig: st.feeConfig, mintSupply: null, bondingCurve: null, amount: new BN(lamports.toString()), quoteMint: NATIVE_MINT }).toString());
+  const pct = Number((tokens * 1_000_000n) / BigInt(st.pump.tokenTotalSupply.toString())) / 10_000;
+  if (pct > FIRST_BUY_MAX_PCT) return { lamports: 0n, err: `That buys ${+pct.toFixed(1)}% of the supply. Keep the first buy at ${FIRST_BUY_MAX_PCT}% or less.` };
+  return { lamports, tokens, pct };
 }
 
 async function splitTx(mint, owner, shares) {

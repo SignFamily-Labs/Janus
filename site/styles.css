@@ -755,3 +755,4 @@ footer nav a{text-transform:uppercase;letter-spacing:.06em;font-size:var(--fs-12
 .foot-x:hover b{text-decoration:underline;text-underline-offset:4px}
 @media(max-width:700px){.foot-x{text-align:left}}
 .steps.one{grid-template-columns:minmax(0,1fr)}
+.fbrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.fbrow input{max-width:160px}

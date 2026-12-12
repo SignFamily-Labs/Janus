@@ -1,6 +1,7 @@
 // My coins on Solana: the coins this wallet launched (with creator fees to claim) and the Janus coins it holds.
 import { PublicKey, Transaction } from '@solana/web3.js';
-import { creatorVaultPda } from '@pump-fun/pump-sdk';
+import { creatorVaultPda, ammCreatorVaultPda } from '@pump-fun/pump-sdk';
+import { NATIVE_MINT, getAssociatedTokenAddressSync } from '@solana/spl-token';
 import { TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID } from '@solana/spl-token';
 import { page } from './page.mjs';
 import { h, $ } from '../../site/js/common.js';
@@ -59,15 +60,19 @@ async function render() {
   );
 }
 
-// Creator fees collect in the coin's creator vault (owned by its sharing config). Your part is 60% of what is
-// there above the vault's rent floor.
+// Creator fees collect in the coin's creator vault (owned by its sharing config), and after graduation in the
+// pool's creator vault (wrapped SOL). Your part is 60% of both, above the curve vault's rent floor.
 const RENT_FLOOR = 890_880;
 async function withFees(conn, coins) {
   if (!coins.length) return coins;
-  const vaults = coins.map((c) => creatorVaultPda(new PublicKey(c.sharingConfig)));
-  const accs = await conn.getMultipleAccountsInfo(vaults);
+  const cfgs = coins.map((c) => new PublicKey(c.sharingConfig));
+  const [accs, pools] = await Promise.all([
+    conn.getMultipleAccountsInfo(cfgs.map((k) => creatorVaultPda(k))),
+    conn.getMultipleParsedAccounts(cfgs.map((k) => getAssociatedTokenAddressSync(NATIVE_MINT, ammCreatorVaultPda(k), true))),
+  ]);
   return coins.map((c, i) => {
-    const waiting = Math.max(0, (accs[i]?.lamports ?? 0) - RENT_FLOOR) / 1e9;
+    const inPool = Number(pools.value[i]?.data?.parsed?.info?.tokenAmount?.amount ?? 0);
+    const waiting = (Math.max(0, (accs[i]?.lamports ?? 0) - RENT_FLOOR) + inPool) / 1e9;
     return { ...c, feesWaiting: waiting, creatorFee: (waiting * DEFAULT_SPLIT.creator) / 10000 };
   });
 }

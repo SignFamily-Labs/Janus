@@ -2,8 +2,8 @@
 import { page } from './page.mjs';
 import BN from 'bn.js';
 import { Connection, PublicKey, Transaction, ComputeBudgetProgram } from '@solana/web3.js';
-import { NATIVE_MINT, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@solana/spl-token';
-import { PUMP_SDK, bondingCurvePda, feeSharingConfigPda, getBuyTokenAmountFromSolAmount, getSellSolAmountFromTokenAmount, computeFeesBps } from '@pump-fun/pump-sdk';
+import { NATIVE_MINT, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from '@solana/spl-token';
+import { PUMP_SDK, bondingCurvePda, feeSharingConfigPda, getBuyTokenAmountFromSolAmount, getSellSolAmountFromTokenAmount, computeFeesBps, canonicalPumpPoolPda } from '@pump-fun/pump-sdk';
 import { h } from '../../site/js/common.js';
 import { parseAmount, formatAmount, minOut } from '../trade-lib.mjs';
 import { SIDE_LABEL, isPubkey, solRefusal, SOL_RESERVE, janusCreator, curveStats, DEFAULT_SPLIT } from './sol-lib.mjs';
@@ -36,6 +36,9 @@ async function main() {
   st.cfgPk = feeSharingConfigPda(st.mint);
   const [global, feeConfig, cfgAcc] = await Promise.all([pumpGlobal(), st.sdk.fetchFeeConfig().catch(() => null), st.conn.getAccountInfo(st.cfgPk)]);
   st.global = global; st.feeConfig = feeConfig;
+  const mintAcc = await st.conn.getAccountInfo(st.mint);
+  if (!mintAcc) { fail('Coin not found', 'No coin lives at this address on ' + st.cfg.net + '.'); return; }
+  st.tokenProgram = mintAcc.owner.equals(TOKEN_2022_PROGRAM_ID) ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;
   await loadPool();
   if (!st.curve) { fail('Coin not found', 'No coin lives at this address on ' + st.cfg.net + '.'); return; }
   // Only coins whose creator fee split is Janus 10 / burn 30 / creator 60, locked, count as Janus coins.
@@ -43,7 +46,6 @@ async function main() {
   if (!st.creator) { fail('Not a Janus coin', 'This coin was not launched through Janus.'); return; }
   [st.coin] = await coinInfos(st.conn, [st.mint]);
   st.dec = 6;
-  st.tokenProgram = (await st.conn.getAccountInfo(st.mint)).owner.equals(TOKEN_2022_PROGRAM_ID) ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;
   st.supply = BigInt(st.curve.tokenTotalSupply.toString());
   document.title = `${st.coin.name} ($${st.coin.symbol}) · Janus`;
   render();
@@ -57,6 +59,21 @@ async function loadPool() {
   st.curveAcc = acc;
   st.curve = acc ? PUMP_SDK.decodeBondingCurve(acc) : null;
   st.stats = st.curve ? curveStats(st.curve, st.global) : null;
+  st.pool = st.curve?.complete ? await poolState() : null;
+}
+
+// After graduation a coin trades in its canonical pool (coin and SOL reserves held by the pool's token accounts).
+// pool is null while the coin is still moving there.
+async function poolState() {
+  const pk = canonicalPumpPoolPda(st.mint);
+  const accs = await st.conn.getMultipleParsedAccounts([
+    getAssociatedTokenAddressSync(st.mint, pk, true, st.tokenProgram ?? TOKEN_2022_PROGRAM_ID),
+    getAssociatedTokenAddressSync(NATIVE_MINT, pk, true, TOKEN_PROGRAM_ID)]);
+  const [b, q] = accs.value.map((x) => x?.data?.parsed?.info?.tokenAmount?.amount);
+  if (!b || !q || b === '0') return null;
+  const base = BigInt(b), quote = BigInt(q);
+  const price = (Number(quote) / 1e9) / (Number(base) / 1e6);
+  return { pk, base, quote, price, mcap: price * Number(st.supply ?? st.curve.tokenTotalSupply) / 1e6 };
 }
 
 const ex = (kind, id) => `${st.cfg.explorer}/${kind}/${id}${st.cfg.net === 'devnet' ? '?cluster=devnet' : ''}`;
@@ -93,18 +110,22 @@ function render() {
 }
 
 function paintStats() {
-  const x = st.stats;
+  const x = st.stats, p = st.pool;
   const pct = x.progress * 100;
+  const price = p ? p.price : x.price, mcap = p ? p.mcap : x.mcap;
+  const stage = !x.graduated ? 'Bonding curve' : p ? 'Graduated' : 'Moving to its pool';
   el.stats.replaceChildren(
-    h('div', { class: 'statnum', text: fmtPrice(x.price) + ' SOL' }), h('span', { class: 'note', text: 'Price per $' + st.coin.symbol }),
+    h('div', { class: 'statnum', text: fmtPrice(price) + ' SOL' }), h('span', { class: 'note', text: 'Price per $' + st.coin.symbol }),
     h('div', { class: 'kv', style: 'margin-top:18px' },
-      h('div', {}, h('b', { text: x.mcap.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' SOL' }), h('span', { text: 'Market cap' })),
-      h('div', {}, h('b', { text: x.raised.toLocaleString('en-US', { maximumFractionDigits: 3 }) + ' SOL' }), h('span', { text: 'In the curve' })),
+      h('div', {}, h('b', { text: mcap.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' SOL' }), h('span', { text: 'Market cap' })),
+      h('div', {}, h('b', { text: (p ? Number(p.quote) / 1e9 : x.raised).toLocaleString('en-US', { maximumFractionDigits: 3 }) + ' SOL' }), h('span', { text: p ? 'In the pool, locked' : 'In the curve' })),
       h('div', {}, h('b', { text: DEFAULT_SPLIT.creator / 100 + '%' }), h('span', { text: 'Creator share of fees' })),
-      h('div', {}, h('b', { text: x.graduated ? 'Graduated' : 'Bonding curve' }), h('span', { text: 'Stage' }))),
-    h('div', { style: 'margin-top:20px' }, h('div', { class: 'note', style: 'display:flex;justify-content:space-between' },
-      h('span', { text: `Progress to graduation at about ${x.goal < 10 ? x.goal.toFixed(2) : Math.round(x.goal)} SOL` }), h('span', { class: 'mono', text: pct.toFixed(1) + '%' })),
-      h('div', { class: 'progress' }, h('i', { style: `width:${pct}%` }))));
+      h('div', {}, h('b', { text: stage }), h('span', { text: 'Stage' }))),
+    x.graduated
+      ? h('p', { class: 'note', style: 'margin-top:20px', text: p ? 'The curve filled and the coin graduated. It now trades in its pool, where the liquidity is locked for good. The creator fee and its split carry on.' : 'The curve filled. The coin is moving to its pool, which usually takes a few moments. Trading reopens there.' })
+      : h('div', { style: 'margin-top:20px' }, h('div', { class: 'note', style: 'display:flex;justify-content:space-between' },
+        h('span', { text: `Progress to graduation at about ${x.goal < 10 ? x.goal.toFixed(2) : Math.round(x.goal)} SOL` }), h('span', { class: 'mono', text: pct.toFixed(1) + '%' })),
+        h('div', { class: 'progress' }, h('i', { style: `width:${pct}%` }))));
 }
 
 async function loadHolders() {
@@ -112,11 +133,11 @@ async function loadHolders() {
     // The public RPC rate-limits this call hard; ask once, don't retry.
     const quick = new Connection(st.cfg.rpc, { commitment: 'confirmed', disableRetryOnRateLimit: true });
     const big = (await quick.getTokenLargestAccounts(st.mint)).value.slice(0, 10);
-    const curveOwner = st.curvePk.toBase58();
+    const curveOwner = st.curvePk.toBase58(), poolOwner = canonicalPumpPoolPda(st.mint).toBase58();
     const owners = await st.conn.getMultipleParsedAccounts(big.map((x) => x.address));
     const rows = big.map((x, i) => {
       const owner = owners.value[i]?.data?.parsed?.info?.owner ?? x.address.toBase58();
-      const who = owner === curveOwner ? 'Bonding curve' : owner.slice(0, 4) + '…' + owner.slice(-4) + (owner === st.creator ? ' · creator' : '');
+      const who = owner === curveOwner ? 'Bonding curve' : owner === poolOwner ? 'Pool (locked)' : owner.slice(0, 4) + '…' + owner.slice(-4) + (owner === st.creator ? ' · creator' : '');
       const share = Number((BigInt(x.amount) * 10000n) / st.supply) / 100;
       return h('tr', {}, h('td', { class: 'muted', text: String(i + 1) }), h('td', { class: 'addr', text: who }), h('td', { class: 'n', text: share.toFixed(2) + '%' }));
     });
@@ -168,7 +189,7 @@ async function balances() {
 
 function paint() {
   const t = el.t; if (!t) return;
-  const buy = st.side === 'buy', sym = st.coin.symbol, done = st.curve.complete;
+  const buy = st.side === 'buy', sym = st.coin.symbol, moving = st.curve.complete && !st.pool;
   t.tabBuy.setAttribute('aria-selected', String(buy)); t.tabSell.setAttribute('aria-selected', String(!buy));
   el.trade.dataset.side = st.side;
   t.unit.textContent = buy ? 'SOL' : sym; t.outUnit.textContent = buy ? sym : 'SOL';
@@ -180,11 +201,11 @@ function paint() {
   t.slip.replaceChildren(...SLIPS.map((s) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(st.slip === s), text: s / 100 + '%', onclick: () => { st.slip = s; paint(); } })));
   const q = st.quote, amt = parseAmount(t.amount.value, inDec());
   t.out.textContent = q ? formatAmount(q.out, outDec()) : st.quoting ? '…' : '0';
-  t.min.textContent = q ? (buy ? 'pay at most ' + sol(q.maxIn) + ' SOL' : 'at least ' + formatAmount(minOut(q.out, st.slip), outDec())) : '';
+  t.min.textContent = q ? (buy && !q.pool ? 'pay at most ' + sol(q.maxIn) + ' SOL' : 'at least ' + formatAmount(minOut(q.out, st.slip), outDec())) : '';
   const f = feeBps();
-  t.fees.replaceChildren(`Fee ${(f.total / 100).toFixed(2)}% per trade, included in the quote. `, h('a', { href: '/rules#fees', text: 'Where it goes →' }));
+  t.fees.replaceChildren(`${st.pool ? 'Trades in its pool. ' : ''}Fee ${st.pool ? 'about ' : ''}${(f.total / 100).toFixed(2)}% per trade, included in the quote. `, h('a', { href: '/rules#fees', text: 'Where it goes →' }));
   let label = buy ? `Buy ${sym}` : `Sell ${sym}`, off = false;
-  if (done) { label = 'Graduated: curve closed'; off = true; }
+  if (moving) { label = 'Moving to its pool…'; off = true; }
   else if (!solWallet.account) label = 'Connect wallet';
   else if (!amt) { label = 'Enter an amount'; off = true; }
   else if (bal != null && amt > bal) { label = `Not enough ${buy ? 'SOL' : sym}`; off = true; }
@@ -209,12 +230,27 @@ function feeBps() {
 
 // Buy: SOL in, tokens out (the program takes exact tokens and a SOL ceiling). Sell: tokens in, SOL out.
 async function quoteNow(amt) {
+  if (st.pool) return poolQuote(amt);
   const common = { global: st.global, feeConfig: st.feeConfig, mintSupply: st.curve.tokenTotalSupply, bondingCurve: st.curve, amount: new BN(amt.toString()), quoteMint: NATIVE_MINT };
   if (st.side === 'buy') {
     const out = BigInt(getBuyTokenAmountFromSolAmount(common).toString());
     return { amt, out, maxIn: amt + (amt * BigInt(st.slip)) / 10000n };
   }
   return { amt, out: BigInt(getSellSolAmountFromTokenAmount(common).toString()) };
+}
+
+const path = () => (st.side === 'buy' ? [NATIVE_MINT, st.mint] : [st.mint, NATIVE_MINT]);
+async function poolQuote(amt) {
+  const { base, quote } = st.pool, fee = BigInt(feeBps().total);
+  const [rin, rout] = st.side === 'buy' ? [quote, base] : [base, quote];
+  let out = ((rout * amt) / (rin + amt)) * (10000n - fee) / 10000n;
+  if (solWallet.account) {
+    try {
+      const hops = await st.sdk.resolveMultiHopRoute(path(), st.side);
+      out = BigInt((await st.sdk.simulateMultiHopSwap({ user: new PublicKey(solWallet.account), hops, side: st.side, amountIn: new BN(amt.toString()) })).toString());
+    } catch (e) { console.warn('pool simulation failed, using the estimate', e); }
+  }
+  return { amt, out, pool: true };
 }
 
 function requote() {
@@ -241,13 +277,15 @@ async function trade() {
     const q = await quoteNow(amt);
     const owner = new PublicKey(solWallet.account);
     const slip = st.slip / 100; // the SDK takes percent
-    const ixs = sell
+    const ixs = st.pool
+      ? await PUMP_SDK.multiHopSwapInstructions({ user: owner, hops: await st.sdk.resolveMultiHopRoute(path(), st.side), side: st.side, amountIn: new BN(amt.toString()), minAmountOut: new BN(minOut(q.out, st.slip).toString()) })
+      : sell
       ? await PUMP_SDK.sellInstructions({ global: st.global, bondingCurveAccountInfo: st.curveAcc, bondingCurve: st.curve, mint: st.mint, user: owner, amount: new BN(amt.toString()), solAmount: new BN(q.out.toString()), slippage: slip, tokenProgram: st.tokenProgram, mayhemMode: st.curve.isMayhemMode })
       : await (async () => {
         const ata = await st.sdk.fetchBuyState(st.mint, owner, st.tokenProgram);
         return PUMP_SDK.buyInstructions({ global: st.global, bondingCurveAccountInfo: ata.bondingCurveAccountInfo, bondingCurve: ata.bondingCurve, associatedUserAccountInfo: ata.associatedUserAccountInfo, mint: st.mint, user: owner, amount: new BN(q.out.toString()), solAmount: new BN(amt.toString()), slippage: slip, tokenProgram: st.tokenProgram });
       })();
-    const tx = new Transaction().add(ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }), ...ixs);
+    const tx = new Transaction().add(ComputeBudgetProgram.setComputeUnitLimit({ units: st.pool ? 400_000 : 300_000 }), ...ixs);
     tx.feePayer = owner;
     const { blockhash, lastValidBlockHeight } = await st.conn.getLatestBlockhash('confirmed');
     tx.recentBlockhash = blockhash;
