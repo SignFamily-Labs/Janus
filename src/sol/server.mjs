@@ -72,6 +72,7 @@ async function readChart(mintStr, env) {
 // ---- buyback & burn: the public books (a minute fresh) and the daily run
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { Keypair } from '@solana/web3.js';
+import bs58 from 'bs58';
 import { loadJanusCoins } from './coins-lib.mjs';
 import { ledgerNow, runBot, walletsOf } from './burn-bot.mjs';
 import { RULES } from './burn-lib.mjs';
@@ -88,7 +89,7 @@ export async function burnsNow(env = process.env) {
     const bals = await conn.getMultipleAccountsInfo(addrs.map(([, a]) => new PublicKey(a)));
     const supplyOf = (c) => BigInt(Math.round((c.supply ?? 0) * 1e6));
     books = {
-      at: Date.now(), net: cfg.net, janusMint: cfg.janusMint ?? null,
+      at: Date.now(), net: cfg.net, janusMint: cfg.janusMint ?? null, bot: botStatus(env),
       wallets: Object.fromEntries(addrs.map(([k, a], i) => [k, { address: a, sol: (bals[i]?.lamports ?? 0) / 1e9 }])),
       rules: { startAfterHours: RULES.startAfterMs / 3600e3, minSol: Number(RULES.minLamports) / 1e9, maxBuysPerDay: RULES.chunks, janusSplit: { buyback: 40, pot: 35, treasury: 25 } },
       rewards: { in: s(rewards.in), split: rewards.split.slice(-60).reverse().map((x) => ({ sig: x.sig, t: x.t, buyback: s(x.buyback), pot: s(x.pot), treasury: s(x.treasury) })) },
@@ -106,7 +107,20 @@ export async function burnsNow(env = process.env) {
 
 // The hour (UTC) of today's run, from the date and a secret: random-looking, unknown to anyone without the secret.
 export const runHour = (day, secret) => createHash('sha256').update(day + ':' + secret).digest()[0] % 24;
-const keyFrom = (v) => (v ? Keypair.fromSecretKey(Uint8Array.from(JSON.parse(v))) : null);
+// A key as Phantom exports it (one base58 string) or as a key file holds it (a JSON list of 64 numbers).
+export function keyFrom(v) {
+  const t = String(v ?? '').trim();
+  if (!t) return null;
+  try { return Keypair.fromSecretKey(t.startsWith('[') ? Uint8Array.from(JSON.parse(t)) : bs58.decode(t)); }
+  catch { throw Object.assign(new Error('A wallet key in the settings is not readable'), { code: 'BAD_KEY' }); }
+}
+
+// Whether the bot is set up, as yes/no only: never a key, never part of one.
+export function botStatus(env = process.env) {
+  const match = (v, addr) => { try { const k = keyFrom(v); return k ? (addr ? k.publicKey.toBase58() === addr : false) : null; } catch { return false; } };
+  const burn = match(env.BURN_KEY, cfg.burn), rewards = match(env.REWARDS_KEY, cfg.rewards);
+  return { secret: !!env.CRON_SECRET, burnKey: burn, rewardsKey: rewards, ready: !!env.CRON_SECRET && burn === true };
+}
 const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 // Called by the scheduler every hour; acts only in today's secret hour. Needs CRON_SECRET and BURN_KEY set.

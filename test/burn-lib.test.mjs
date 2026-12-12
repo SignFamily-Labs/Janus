@@ -92,3 +92,20 @@ test('mainnet settings: same keys as devnet, valid addresses, no devnet leftover
   const live = JSON.parse(fs.readFileSync(new URL('../site/sol.json', import.meta.url)));
   assert.ok([JSON.stringify(main), JSON.stringify(dev)].includes(JSON.stringify(live)), 'site/sol.json must be a copy of sol.mainnet.json or sol.devnet.json');
 });
+
+test('bot keys: Phantom text or key-file list; status says yes/no only', async () => {
+  const { Keypair } = await import('@solana/web3.js');
+  const bs58 = (await import('bs58')).default;
+  const { keyFrom, botStatus } = await import('../src/sol/server.mjs');
+  const { SOL_CONFIG } = await import('../src/sol/sol-config.mjs');
+  const k = Keypair.generate();
+  assert.equal(keyFrom(bs58.encode(k.secretKey)).publicKey.toBase58(), k.publicKey.toBase58());
+  assert.equal(keyFrom(JSON.stringify([...k.secretKey])).publicKey.toBase58(), k.publicKey.toBase58());
+  assert.equal(keyFrom(''), null);
+  assert.throws(() => keyFrom('not a key'), /not readable/);
+  const st = botStatus({ CRON_SECRET: 's', BURN_KEY: bs58.encode(k.secretKey) });
+  assert.deepEqual(st, { secret: true, burnKey: false, rewardsKey: null, ready: false }); // a key, but not the burn wallet's
+  assert.ok(!JSON.stringify(st).includes(bs58.encode(k.secretKey).slice(0, 8)));
+  assert.equal(botStatus({}).ready, false);
+  assert.ok(SOL_CONFIG.burn);
+});
