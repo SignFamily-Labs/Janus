@@ -2,6 +2,9 @@
   "name": "janus-site",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "node scripts/dev.mjs 4177",
     "build": "node scripts/build.mjs",
