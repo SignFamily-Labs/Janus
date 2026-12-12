@@ -25,6 +25,16 @@
       <label class="muted fs-14" id="sort-l">Sort <select id="sort"><option value="mcap">Market cap</option><option value="progress">Closest to graduation</option><option value="order">Newest</option><option value="raised">SOL in the curve</option></select></label>
     </div>
     <div id="view-janus">
+      <section class="score" id="score" aria-labelledby="score-h" hidden>
+        <div class="score-head"><div><p class="score-k">Scoreboard · last 24 hours</p><h2 id="score-h">Bull vs Bear</h2></div><p class="muted fs-14" id="score-at"></p></div>
+        <div class="tug score-tug">
+          <div class="tug-end bull"><span>▲ Bulls</span><b id="sc-vb">0</b><small>SOL traded</small></div>
+          <div class="tug-bar" aria-hidden="true"><i class="b" id="sc-bb"></i><i class="r" id="sc-br"></i><span class="knot" id="sc-bm"></span></div>
+          <div class="tug-end bear"><span>Bears ▼</span><b id="sc-vr">0</b><small>SOL traded</small></div>
+        </div>
+        <dl class="score-rows" id="score-rows"></dl>
+        <p class="tug-cap" id="score-cap"></p>
+      </section>
       <div class="cols">
         <div><div class="col-head"><h2 class="bull-t">▲ Bulls</h2><span class="muted" id="n-bull"></span></div><div class="tiles" id="col-bull"><p class="muted">Loading…</p></div></div>
         <div><div class="col-head"><h2 class="bear-t">Bears ▼</h2><span class="muted" id="n-bear"></span></div><div class="tiles" id="col-bear"></div></div>
@@ -38,6 +48,6 @@
     </div>
   </div></section>
 </main>
-<script type="module" src="app/explore.js?v=3"></script>
+<script type="module" src="app/explore.js?v=4"></script>
 </body>
 </html>

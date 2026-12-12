@@ -33,6 +33,46 @@ function render() {
   $('#noside').textContent = none ? `${none} ${none === 1 ? 'coin has' : 'coins have'} no readable side and ${none === 1 ? 'is' : 'are'} left off the board.` : '';
 }
 
+// Bull vs Bear scoreboard: the last 24 hours of trading on each side, worked out on the server (cached a minute).
+const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmtSol(Math.abs(n));
+const ROWS = [
+  ['Net SOL in', (s) => s.netIn, signed, 'Bought minus sold'],
+  ['Buys · sells', () => 0, (_, s) => `${s.buys} · ${s.sells}`, null], // no winner: more sells is not a win
+  ['Traders', (s) => s.traders, (n) => String(n), 'Different wallets'],
+  ['Market cap', (s) => s.mcap, fmtSol, 'All coins on the side'],
+  ['Coins', (s) => s.coins, (_, s) => s.coins + (s.graduated ? ` · ${s.graduated} graduated` : ''), null],
+];
+function topCoin(side, t) {
+  if (!t) return h('span', { class: 'muted', text: 'No trades yet' });
+  return h('a', { class: 'score-top', href: '/coin?mint=' + t.mint }, solAvatar(t, 28), h('b', { text: '$' + t.symbol }), h('span', { text: fmtSol(t.volume) }));
+}
+function renderScore(d) {
+  const { bull, bear } = d.sides, sum = bull.volume + bear.volume;
+  const pb = sum > 0 ? Math.round((bull.volume / sum) * 100) : 50;
+  $('#score-h').textContent = d.lead === 'bull' ? 'Bulls lead today' : d.lead === 'bear' ? 'Bears lead today' : sum > 0 ? 'Dead level' : 'Bull vs Bear';
+  $('#score-h').className = d.lead ? d.lead + '-t' : '';
+  $('#sc-vb').textContent = fmtSol(bull.volume).replace(' SOL', ''); $('#sc-vr').textContent = fmtSol(bear.volume).replace(' SOL', '');
+  requestAnimationFrame(() => { $('#sc-bb').style.flexBasis = pb + '%'; $('#sc-br').style.flexBasis = 100 - pb + '%'; $('#sc-bm').style.left = pb + '%'; });
+  const cell = (side, v, win, text, sub) => h('dd', { class: side + (win ? ' win' : '') }, text, sub ? h('small', { text: sub }) : null);
+  const rows = ROWS.map(([label, val, show, hint]) => {
+    const a = val(bull), b = val(bear);
+    return [cell('bull', a, a > b, show(a, bull)), h('dt', {}, label, hint ? h('small', { text: hint }) : null), cell('bear', b, b > a, show(b, bear))];
+  });
+  rows.push([h('dd', { class: 'bull' }, topCoin('bull', bull.top)), h('dt', { text: 'Top coin today' }), h('dd', { class: 'bear' }, topCoin('bear', bear.top))]);
+  $('#score-rows').replaceChildren(...rows.flat());
+  $('#score-cap').textContent = sum > 0
+    ? 'The lead goes to the side that traded more SOL in the last 24 hours, buys and sells together. Within 1% counts as level.'
+    : 'No trades on either side in the last 24 hours. The next buy puts a side ahead.';
+  $('#score-at').textContent = 'Updated ' + new Date(d.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  $('#score').hidden = false;
+}
+function loadScore() {
+  fetch('/api/sol/score').then((r) => (r.ok ? r.json() : Promise.reject(new Error('score ' + r.status)))).then(renderScore)
+    .catch((e) => { console.warn(e.message); }); // the board still works without it
+}
+loadScore();
+setInterval(() => { if (!document.hidden) loadScore(); }, 60_000);
+
 $('#sort').addEventListener('change', (e) => { st.sort = e.target.value; render(); });
 
 // Solana markets tab.

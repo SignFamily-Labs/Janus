@@ -18,13 +18,13 @@ export function readMetaplex(data) {
 // Fetch a coin's metadata JSON. Only https links, or same-site links (the local dev store); anything else is skipped.
 export async function fetchMeta(uri) {
   let u; try { u = new URL(uri); } catch { return null; }
-  if (u.protocol !== 'https:' && u.origin !== location.origin) return null;
+  if (u.protocol !== 'https:' && u.origin !== globalThis.location?.origin) return null;
   try { const r = await fetch(u.href); return r.ok ? await r.json() : null; } catch { return null; }
 }
 
 // An image URL that is safe to show: https only (or same-site in dev).
 export function safeImage(src) {
-  try { const u = new URL(String(src ?? '')); return u.protocol === 'https:' || u.origin === location.origin ? u.href : null; } catch { return null; }
+  try { const u = new URL(String(src ?? '')); return u.protocol === 'https:' || u.origin === globalThis.location?.origin ? u.href : null; } catch { return null; }
 }
 
 // Name, symbol, side, image and description for a list of mints, in one batch of account reads.

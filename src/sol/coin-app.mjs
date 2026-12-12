@@ -3,10 +3,10 @@ import { page } from './page.mjs';
 import BN from 'bn.js';
 import { Connection, PublicKey, Transaction, ComputeBudgetProgram } from '@solana/web3.js';
 import { NATIVE_MINT, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from '@solana/spl-token';
-import bs58 from 'bs58';
-import { PUMP_PROGRAM_ID, PUMP_AMM_PROGRAM_ID, PUMP_SDK, bondingCurvePda, feeSharingConfigPda, getBuyTokenAmountFromSolAmount, getSellSolAmountFromTokenAmount, computeFeesBps, canonicalPumpPoolPda } from '@pump-fun/pump-sdk';
+import { PUMP_SDK, bondingCurvePda, feeSharingConfigPda, getBuyTokenAmountFromSolAmount, getSellSolAmountFromTokenAmount, computeFeesBps, canonicalPumpPoolPda } from '@pump-fun/pump-sdk';
 import { h, fmt } from '../../site/js/common.js';
 import { parseTrade, mergeTrades } from './trades-lib.mjs';
+import { tradeEventsFor } from './trade-events.mjs';
 import { parseAmount, formatAmount, minOut } from '../trade-lib.mjs';
 import { SIDE_LABEL, isPubkey, solRefusal, SOL_RESERVE, janusCreator, curveStats, DEFAULT_SPLIT } from './sol-lib.mjs';
 import { solContext, pumpGlobal, rpcConnection, sendAndConfirm, signFresh, expiredText, errDetail } from './board.mjs';
@@ -150,34 +150,9 @@ async function fetchTrades(cursors) {
   const sigs = [...new Set(pages.flat().filter((x) => !x.err && !known.has(x.signature)).map((x) => x.signature))];
   const txs = [];
   for (let i = 0; i < sigs.length; i += 20) txs.push(...(await st.conn.getParsedTransactions(sigs.slice(i, i + 20), { maxSupportedTransactionVersion: 0, commitment: 'confirmed' })));
-  const opts = { events: tradeEvents, mint: st.mint.toBase58(), curve: st.curvePk.toBase58(), poolSolVault: st.pool ? getAssociatedTokenAddressSync(NATIVE_MINT, st.pool.pk, true, TOKEN_PROGRAM_ID).toBase58() : null };
+  const opts = { events: tradeEventsFor({ mint: st.mint.toBase58(), poolPk: st.pool?.pk.toBase58() ?? null }), mint: st.mint.toBase58(), curve: st.curvePk.toBase58(), poolSolVault: st.pool ? getAssociatedTokenAddressSync(NATIVE_MINT, st.pool.pk, true, TOKEN_PROGRAM_ID).toBase58() : null };
   return { trades: txs.map((t) => parseTrade(t, opts)).filter(Boolean), next: pages.map((p) => (p.length === TRADES_PAGE ? p.at(-1).signature : null)) };
 }
-// The trade records the curve and pool programs log (inner instructions: an 8-byte tag, then the event).
-// SOL is what the trader paid or got, fees included.
-function tradeEvents(tx) {
-  const out = [];
-  for (const g of tx.meta?.innerInstructions ?? []) for (const ix of g.instructions) {
-    if (!ix.data) continue;
-    const pid = ix.programId?.toBase58?.() ?? String(ix.programId);
-    const curve = pid === PUMP_PROGRAM_ID.toBase58(), amm = pid === PUMP_AMM_PROGRAM_ID.toBase58();
-    if (!curve && !amm) continue;
-    const d = Buffer.from(bs58.decode(ix.data)).subarray(16);
-    try {
-      if (curve) {
-        const e = PUMP_SDK.decodeTradeEventBc(d);
-        const sol = BigInt(e.solAmount.toString()), fees = BigInt(e.fee.toString()) + BigInt(e.creatorFee.toString());
-        out.push({ mint: e.mint.toBase58(), user: e.user.toBase58(), sol: e.isBuy ? sol + fees : sol - fees });
-      } else if (st.pool) {
-        const buy = /Instruction: Buy/.test((tx.meta.logMessages ?? []).join(' '));
-        const e = buy ? PUMP_SDK.decodeBuyEventAmm(d) : PUMP_SDK.decodeSellEventAmm(d);
-        if (e.pool?.toBase58() === st.pool.pk.toBase58()) out.push({ mint: st.mint.toBase58(), user: e.user.toBase58(), sol: BigInt((buy ? e.userQuoteAmountIn : e.userQuoteAmountOut).toString()) });
-      }
-    } catch { /* another kind of event */ }
-  }
-  return out;
-}
-
 async function loadTrades(more = false) {
   if (tr.loading) return;
   tr.loading = true;

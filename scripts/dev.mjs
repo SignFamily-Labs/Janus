@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { prepareUpload, MAX_BODY } from '../src/sol/upload-lib.mjs';
 import { buildMarket, getJson } from '../src/sol/market-lib.mjs';
 import { forwardRpc, originAllowed, upstreamFor, MAX_RPC_BODY } from '../src/sol/rpc-lib.mjs';
+import { scoreNow } from '../src/sol/score-server.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'site');
 const API = 'https://api.montramarkets.xyz';
@@ -56,6 +57,7 @@ http.createServer(async (req, res) => {
       if (out.status === 403) console.warn('rpc refused:', out.body);
       res.writeHead(out.status, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(out.body); return;
     }
+    if (url.pathname === '/api/sol/score') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(await scoreNow())); return; }
     if (url.pathname === '/api/sol/market') { const now = Date.now(); if (!market || now - market.at > 60_000) market = { at: now, body: JSON.stringify(await buildMarket(getJson)) }; res.writeHead(200, { 'content-type': 'application/json' }).end(market.body); return; }
     let p = decodeURIComponent(url.pathname);
     if (p.endsWith('/')) p += 'index.html';
