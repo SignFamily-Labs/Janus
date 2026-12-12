@@ -76,44 +76,51 @@ async function payOut(conn, sdk, kp, c, cfg) {
   return send(conn, kp, res.instructions);
 }
 
-async function buyOnce(conn, sdk, kp, c, lamports, tokenProgram, cfg) {
-  const mint = new PublicKey(c.mint), user = kp.publicKey, note = memo(user, 'janus:buyback ' + c.mint), s = stockOf(c);
+// The instructions to buy coin c with `amount` of its pair (lamports, or the stock's smallest unit), for `user`.
+// Returns { ixs, stock } (stock: the trade needs the lookup table).
+export async function buyIxs(conn, sdk, user, c, amount, tokenProgram) {
+  const mint = new PublicKey(c.mint), s = stockOf(c);
   if (s) {
-    // lamports is the stock amount here. On the curve: spend exactly it (v3, fees included), at least the quoted coins
-    // less slippage; in the pool: through the coin's pool against the stock.
-    const amountIn = new BN(lamports.toString());
+    // On the curve: spend exactly the amount (v3, fees included), at least the quoted coins less slippage; in the
+    // pool: through the coin's pool against the stock.
+    const amountIn = new BN(amount.toString());
     if (c.poolPk) {
       const hops = await sdk.resolveMultiHopRoute([s.mint, mint], 'buy');
       const out = BigInt((await sdk.simulateMultiHopSwap({ user, hops, side: 'buy', amountIn })).toString());
-      const ixs = await PUMP_SDK.multiHopSwapInstructions({ user, hops, side: 'buy', amountIn, minAmountOut: new BN(((out * BigInt(100 - SLIP)) / 100n).toString()) });
-      return send(conn, kp, [...ixs, note], 400_000, await tableOf(conn, cfg));
+      return { stock: true, ixs: await PUMP_SDK.multiHopSwapInstructions({ user, hops, side: 'buy', amountIn, minAmountOut: new BN(((out * BigInt(100 - SLIP)) / 100n).toString()) }) };
     }
     const [global, feeConfig, st] = await Promise.all([sdk.fetchGlobal(), sdk.fetchFeeConfig(), sdk.fetchBuyState(mint, user, tokenProgram, s.mint)]);
-    const amount = getBuyTokenAmountFromSolAmount({ global, feeConfig, mintSupply: st.bondingCurve.tokenTotalSupply, bondingCurve: st.bondingCurve, amount: amountIn, quoteMint: st.bondingCurve.quoteMint });
-    const ixs = await PUMP_SDK.buyExactQuoteInV3Instructions({ bondingCurve: st.bondingCurve, associatedUserAccountInfo: st.associatedUserAccountInfo, mint, user, amount, quoteAmount: amountIn, slippage: SLIP, tokenProgram, quoteTokenProgram: s.program });
-    return send(conn, kp, [...ixs, note], 400_000, await tableOf(conn, cfg));
+    const coins = getBuyTokenAmountFromSolAmount({ global, feeConfig, mintSupply: st.bondingCurve.tokenTotalSupply, bondingCurve: st.bondingCurve, amount: amountIn, quoteMint: st.bondingCurve.quoteMint });
+    return { stock: true, ixs: await PUMP_SDK.buyExactQuoteInV3Instructions({ bondingCurve: st.bondingCurve, associatedUserAccountInfo: st.associatedUserAccountInfo, mint, user, amount: coins, quoteAmount: amountIn, slippage: SLIP, tokenProgram, quoteTokenProgram: s.program }) };
   }
   if (c.poolPk) {
     const hops = await sdk.resolveMultiHopRoute([NATIVE_MINT, mint], 'buy');
-    const out = BigInt((await sdk.simulateMultiHopSwap({ user, hops, side: 'buy', amountIn: new BN(lamports.toString()) })).toString());
-    const ixs = await PUMP_SDK.multiHopSwapInstructions({ user, hops, side: 'buy', amountIn: new BN(lamports.toString()), minAmountOut: new BN(((out * BigInt(100 - SLIP)) / 100n).toString()) });
-    return send(conn, kp, [...ixs, note]);
+    const out = BigInt((await sdk.simulateMultiHopSwap({ user, hops, side: 'buy', amountIn: new BN(amount.toString()) })).toString());
+    return { stock: false, ixs: await PUMP_SDK.multiHopSwapInstructions({ user, hops, side: 'buy', amountIn: new BN(amount.toString()), minAmountOut: new BN(((out * BigInt(100 - SLIP)) / 100n).toString()) }) };
   }
   // On the curve the buy names the tokens and caps the SOL; budget below the cap so slippage can't overspend.
-  const budget = (lamports * 100n) / BigInt(100 + SLIP);
+  const budget = (amount * 100n) / BigInt(100 + SLIP);
   const [global, feeConfig, st] = await Promise.all([sdk.fetchGlobal(), sdk.fetchFeeConfig().catch(() => null), sdk.fetchBuyState(mint, user, tokenProgram)]);
-  const amount = getBuyTokenAmountFromSolAmount({ global, feeConfig, mintSupply: st.bondingCurve.tokenTotalSupply, bondingCurve: st.bondingCurve, amount: new BN(budget.toString()), quoteMint: NATIVE_MINT });
-  const ixs = await PUMP_SDK.buyInstructions({ global, bondingCurveAccountInfo: st.bondingCurveAccountInfo, bondingCurve: st.bondingCurve, associatedUserAccountInfo: st.associatedUserAccountInfo, mint, user, amount, solAmount: new BN(budget.toString()), slippage: SLIP, tokenProgram });
-  return send(conn, kp, [...ixs, note], 300_000);
+  const coins = getBuyTokenAmountFromSolAmount({ global, feeConfig, mintSupply: st.bondingCurve.tokenTotalSupply, bondingCurve: st.bondingCurve, amount: new BN(budget.toString()), quoteMint: NATIVE_MINT });
+  return { stock: false, ixs: await PUMP_SDK.buyInstructions({ global, bondingCurveAccountInfo: st.bondingCurveAccountInfo, bondingCurve: st.bondingCurve, associatedUserAccountInfo: st.associatedUserAccountInfo, mint, user, amount: coins, solAmount: new BN(budget.toString()), slippage: SLIP, tokenProgram }) };
 }
 
-async function burnAll(conn, kp, c, tokenProgram) {
+// One buyback: lamports is in the coin's pair (the stock, for a stock coin).
+async function buyOnce(conn, sdk, kp, c, lamports, tokenProgram, cfg) {
+  const { ixs, stock } = await buyIxs(conn, sdk, kp.publicKey, c, lamports, tokenProgram);
+  const note = memo(kp.publicKey, 'janus:buyback ' + c.mint);
+  return stock ? send(conn, kp, [...ixs, note], 400_000, await tableOf(conn, cfg)) : send(conn, kp, [...ixs, note], c.poolPk ? 400_000 : 300_000);
+}
+
+// Burn everything kp holds of coin c and close the account. note: the public memo (the burn wallet's by default).
+export async function burnAll(conn, kp, c, tokenProgram, note = 'janus:burn ' + c.mint) {
   const mint = new PublicKey(c.mint), ata = getAssociatedTokenAddressSync(mint, kp.publicKey, false, tokenProgram);
   const acc = await conn.getParsedAccountInfo(ata);
   const amt = BigInt(acc.value?.data?.parsed?.info?.tokenAmount?.amount ?? 0);
   if (!amt) return null;
-  return send(conn, kp, [createBurnCheckedInstruction(ata, mint, kp.publicKey, amt, 6, [], tokenProgram), createCloseAccountInstruction(ata, kp.publicKey, kp.publicKey, [], tokenProgram), memo(kp.publicKey, 'janus:burn ' + c.mint)], 100_000);
+  return send(conn, kp, [createBurnCheckedInstruction(ata, mint, kp.publicKey, amt, 6, [], tokenProgram), createCloseAccountInstruction(ata, kp.publicKey, kp.publicKey, [], tokenProgram), memo(kp.publicKey, note)], 100_000);
 }
+export { memo, stockOf, tableOf };
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 

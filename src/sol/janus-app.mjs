@@ -58,8 +58,10 @@ async function books() {
     h('tbody', {}, ...W.map(([k, name, what]) => h('tr', {}, h('td', { text: name }), h('td', { class: 'wrap', text: what }),
       h('td', { class: 'mono' }, link('address', b.wallets[k].address)), h('td', { class: 'n', text: fmtSol(b.wallets[k].sol) }))), coinRow)));
 
-  const label = { in: (e) => (e.from === 'rewards' ? 'From the rewards split' : 'Fees paid in'), buyback: () => 'Bought', burn: () => 'Burned', 'team-burn': () => 'Team burn' };
-  const events = b.coins.flatMap((c) => c.events.map((e) => ({ ...e, c })))
+  const label = { in: (e) => (e.from === 'rewards' ? 'From the rewards split' : 'Fees paid in'), buyback: () => 'Bought', burn: () => 'Burned', 'team-burn': () => 'Team burn',
+    'pot-champion': () => 'Pot: champion buy', 'pot-champion-burn': () => 'Pot: champion burn', 'pot-rebate': () => 'Pot: launch rebate' };
+  const potEv = (b.pot?.events ?? []).filter((e) => e.kind !== 'in').map((e) => ({ ...e, kind: 'pot-' + e.kind, c: { mint: e.mint, symbol: e.symbol } }));
+  const events = b.coins.flatMap((c) => c.events.map((e) => ({ ...e, c }))).concat(potEv)
     .concat(b.rewards.split.map((x) => ({ kind: 'split', sig: x.sig, t: x.t, x })))
     .sort((a, z) => z.t - a.t).slice(0, 30);
   const when = (e) => h('td', { class: 'n' }, link('tx', e.sig, fmt.ago(e.t) + ' ↗'));
@@ -70,9 +72,10 @@ async function books() {
         h('td', { class: 'n', title: `buyback ${sol(e.x.buyback)} · pot ${sol(e.x.pot)} · treasury ${sol(e.x.treasury)}`, text: sol(all) }),
         h('td', { class: 'n', text: `${sol(e.x.pot)} to the pot` }), when(e));
     }
-    const back = e.kind === 'burn' && BigInt(e.sol) < 0n; // closing the emptied token account returns its rent
-    return h('tr', {}, h('td', {}, h('span', { class: 'tside ' + (e.kind === 'burn' || e.kind === 'team-burn' ? 'sell' : 'buy'), text: label[e.kind](e) })),
-      h('td', {}, h('a', { href: '/coin?mint=' + e.c.mint, text: '$' + e.c.symbol })),
+    const burnt = e.kind === 'burn' || e.kind === 'team-burn' || e.kind === 'pot-champion-burn';
+    const back = burnt && BigInt(e.sol) < 0n; // closing the emptied token account returns its rent
+    return h('tr', {}, h('td', {}, h('span', { class: 'tside ' + (burnt ? 'sell' : 'buy'), text: label[e.kind](e) })),
+      h('td', {}, e.c.mint ? h('a', { href: '/coin?mint=' + e.c.mint, text: '$' + (e.c.symbol ?? e.c.mint.slice(0, 4)) }) : e.to ? link('address', e.to, 'to ' + short(e.to)) : ''),
       h('td', { class: 'n', text: e.kind === 'team-burn' ? '' : back ? inPair(e.c, -BigInt(e.sol)) + ' back' : inPair(e.c, e.sol) }),
       h('td', { class: 'n', text: e.tokens ? tok(e.tokens) : '' }), when(e));
   };
@@ -103,10 +106,40 @@ async function books() {
     h('li', {}, h('b', { text: 'Each coin’s fees buy only that coin, ' }), 'and what is bought is burned on chain, so the supply goes down. SOL used includes network fees, and once, on the burn wallet’s very first buy, about 0.0007 SOL of rent for its trading record.'),
     h('li', {}, h('b', { text: 'Changes are posted first. ' }), 'The split and these rules change only after notice on this page and on X.'));
 
+  // The community pot: this week's race, past weeks, and its rules.
+  const P = b.pot ?? { weeks: [], rules: {}, now: null };
+  const sideName = { bull: '▲ Bulls', bear: 'Bears ▼' };
+  const left = (ms) => { const hrs = Math.max(1, Math.ceil(ms / 36e5)); return hrs <= 48 ? hrs + ' h' : Math.ceil(hrs / 24) + ' days'; };
+  const coinLink = (mint, symbol) => (mint ? h('a', { href: '/coin?mint=' + mint, text: '$' + (symbol ?? mint.slice(0, 4)) }) : '');
+  const race = P.now
+    ? h('div', { class: 'kv books-kv' },
+      h('div', {}, h('b', { text: fmtSol(P.now.bull) }), h('span', { text: '▲ Bulls traded this week' })),
+      h('div', {}, h('b', { text: fmtSol(P.now.bear) }), h('span', { text: 'Bears ▼ traded this week' })),
+      h('div', {}, h('b', { text: P.now.lead ? sideName[P.now.lead] + ' lead' : 'Level' }), h('span', { text: 'Within 1% counts as level' })),
+      h('div', {}, h('b', {}, P.now.champion ? coinLink(P.now.champion.mint, P.now.champion.symbol) : document.createTextNode('None yet')), h('span', { text: `Champion if the week ended now · week ends in ${left(P.now.ends - Date.now())}` })))
+    : h('p', { class: 'note', text: 'This week’s race could not be read right now.' });
+  const potWeeks = P.weeks.length
+    ? h('div', { class: 'tscroll' }, h('table', { class: 'trades' },
+      h('thead', {}, h('tr', {}, ...['Week of', 'Champion', 'SOL used', 'Burned', 'Rebates'].map((x, i) => h('th', { class: i >= 2 ? 'n' : '', text: x })))),
+      h('tbody', {}, ...P.weeks.map((w) => h('tr', {}, h('td', { text: w.id }),
+        h('td', {}, w.champion ? coinLink(w.champion.mint, w.champion.symbol) : 'Rolled over'),
+        h('td', { class: 'n', text: w.champion ? sol(pos(w.champion.spent)) : '' }),
+        h('td', { class: 'n', text: w.champion ? tok(w.champion.burned) : '' }),
+        h('td', { class: 'n', text: w.rebates.length ? `${w.rebates.length} · ${sol(w.rebates.reduce((t, r) => t + BigInt(r.sol), 0n))}` : '' }))))))
+    : h('p', { class: 'note', text: 'No weekly payouts yet. The first comes the Monday after the pot holds enough.' });
+  const R = P.rules;
+  const potRules = h('ul', { class: 'plain' },
+    h('li', {}, h('b', { text: 'Weekly, Monday to Monday (UTC). ' }), `Once a week ends, the pot uses ${R.sharePct ?? 50}% of what it holds, at that day’s secret hour. The rest carries over.`),
+    h('li', {}, h('b', { text: 'Champion burn. ' }), `The side that traded more SOL that week wins. The pot buys its top coin, the one with the most SOL traded, and burns it. With the sides level, or under ${R.championMinSol ?? 0.05} SOL left, it rolls over.`),
+    h('li', {}, h('b', { text: 'Launch rebates. ' }), `Hold at least ${(R.holdMin ?? 100000).toLocaleString('en-US')} ${jsym} when the week is paid, and launch a coin that others trade at least ${R.rebateMinVolumeSol ?? 0.5} SOL of that week: the pot sends you ${R.rebateSol ?? 0.01} SOL back, your launch cost. Up to ${R.rebatesPerWallet ?? 3} coins a week; rebates take at most ${R.rebateMaxPct ?? 25}% of the week’s share, first launched first paid. They start once ${jsym} is live.`));
+
   body.replaceChildren(totals,
     h('h3', { class: 'books-h', text: 'Wallets' }), wallets,
     h('h3', { class: 'books-h', text: 'Latest activity' }), activity,
     h('h3', { class: 'books-h', text: 'By coin' }), perCoin,
+    h('h3', { class: 'books-h', text: 'Community pot · this week' }), race,
+    h('h3', { class: 'books-h', text: 'Community pot · past weeks' }), potWeeks,
+    h('h3', { class: 'books-h', text: 'The pot’s rules' }), potRules,
     h('h3', { class: 'books-h', text: 'The rules' }), rules,
     h('p', { class: 'note', style: 'margin-top:18px', text: `Read from Solana ${fmt.ago(b.at)}. Refreshes every minute.` }));
 }

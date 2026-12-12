@@ -79,18 +79,24 @@ export async function readTxs(conn, sigs) {
 const seen = new Map();
 const SEEN_MAX = 20_000;
 
-// Read the chain and score both sides. conn: a web3 Connection; PublicKey: the web3 class (passed in so this
-// module stays free of a second web3 copy); global: Pump's global account.
-export async function buildScore({ conn, cfg, global, PublicKey, now = Date.now() }) {
-  const since = now - DAY;
-  const coins = (await loadJanusCoins(conn, cfg, global)).filter((c) => c.side);
+// Every trade in the given coins from `since` to `until` (ms), as parseTrade gives them plus the coin's mint. Reads
+// at most 1,000 transactions per curve or pool, newest first.
+export async function coinTrades({ conn, coins, since, until = Infinity, PublicKey }) {
   const perCoin = await pool(coins, 3, async (c) => {
     const venues = [c.curve, c.poolPk].filter(Boolean);
     const sigs = [...new Set((await Promise.all(venues.map((a) => sigsSince(conn, new PublicKey(a), since)))).flat())];
     const txs = await readTxs(conn, sigs);
     const opts = { mint: c.mint, curve: c.curve, curveVault: c.curveVault, poolSolVault: c.poolSolVault, events: tradeEventsFor({ mint: c.mint, poolPk: c.poolPk, quoteMint: c.quoteMint, decimals: c.decimals }) };
-    return txs.map((tx) => parseTrade(tx, opts)).filter((t) => t && t.time >= since).map((t) => ({ ...t, mint: c.mint }));
+    return txs.map((tx) => parseTrade(tx, opts)).filter((t) => t && t.time >= since && t.time < until).map((t) => ({ ...t, mint: c.mint }));
   });
-  const { sides, lead } = tallySides(coins, perCoin.flat());
+  return perCoin.flat();
+}
+
+// Read the chain and score both sides. conn: a web3 Connection; PublicKey: the web3 class (passed in so this
+// module stays free of a second web3 copy); global: Pump's global account.
+export async function buildScore({ conn, cfg, global, PublicKey, now = Date.now() }) {
+  const since = now - DAY;
+  const coins = (await loadJanusCoins(conn, cfg, global)).filter((c) => c.side);
+  const { sides, lead } = tallySides(coins, await coinTrades({ conn, coins, since, PublicKey }));
   return { at: now, net: cfg.net, window: '24h', sides, lead };
 }

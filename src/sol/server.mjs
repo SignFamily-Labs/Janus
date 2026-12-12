@@ -81,6 +81,23 @@ import bs58 from 'bs58';
 import { loadJanusCoins } from './coins-lib.mjs';
 import { ledgerNow, runBot, walletsOf } from './burn-bot.mjs';
 import { RULES } from './burn-lib.mjs';
+import { potNow, runPot } from './pot-bot.mjs';
+import { POT_RULES, weekOf, lastWeek, pickChampion } from './pot-lib.mjs';
+import { coinTrades } from './score-lib.mjs';
+
+// This week's standing so far (the pot's champion race), kept 10 minutes: it reads a week of trades.
+const STANDING_MS = 600_000;
+let standing = null, standingRun = null;
+async function standingNow(conn, coins, now = Date.now()) {
+  if (standing && now - standing.at < STANDING_MS) return standing;
+  standingRun ??= (async () => {
+    const week = weekOf(now), live = coins.filter((c) => c.side);
+    const { champion, standing: s } = pickChampion(live, await coinTrades({ conn, coins: live, since: week.start, PublicKey }), cfg.janusMint ?? null);
+    standing = { at: now, week: week.id, ends: week.end, bull: s.bull, bear: s.bear, lead: s.lead, top: s.top, champion };
+    return standing;
+  })().finally(() => { standingRun = null; });
+  return standingRun;
+}
 
 const BOOKS_MS = 60_000;
 let books = null, booksRun = null;
@@ -89,7 +106,8 @@ export async function burnsNow(env = process.env) {
   if (books && Date.now() - books.at < BOOKS_MS) return books;
   booksRun ??= (async () => {
     const conn = connect(env), coins = await loadJanusCoins(conn, cfg, await pumpGlobal(conn));
-    const { coins: led, rewards } = await ledgerNow({ conn, cfg, coins });
+    const [{ coins: led, rewards }, pot, now] = await Promise.all([ledgerNow({ conn, cfg, coins }), potNow({ conn, cfg }), standingNow(conn, coins).catch(() => null)]);
+    const sym = Object.fromEntries(coins.map((c) => [c.mint, c.symbol]));
     const w = walletsOf(cfg), addrs = Object.entries({ ...w, janus: cfg.janus }).filter(([, a]) => a);
     const bals = await conn.getMultipleAccountsInfo(addrs.map(([, a]) => new PublicKey(a)));
     const supplyOf = (c) => BigInt(Math.round((c.supply ?? 0) * 1e6));
@@ -97,6 +115,17 @@ export async function burnsNow(env = process.env) {
       at: Date.now(), net: cfg.net, janusMint: cfg.janusMint ?? null, bot: botStatus(env),
       wallets: Object.fromEntries(addrs.map(([k, a], i) => [k, { address: a, sol: (bals[i]?.lamports ?? 0) / 1e9 }])),
       rules: { startAfterHours: RULES.startAfterMs / 3600e3, janusStartAfterHours: RULES.janusStartAfterMs / 3600e3, minSol: Number(RULES.minLamports) / 1e9, maxBuysPerDay: RULES.chunks, janusSplit: { buyback: 40, pot: 35, treasury: 25 } },
+      pot: {
+        in: s(pot.in), now,
+        rules: { sharePct: Number(POT_RULES.sharePct), rebateSol: Number(POT_RULES.rebateLamports) / 1e9, rebateMaxPct: Number(POT_RULES.rebateMaxPct), rebatesPerWallet: POT_RULES.rebatesPerWallet, rebateMinVolumeSol: POT_RULES.rebateMinVolumeSol, holdMin: Number(POT_RULES.holdMinRaw / 1_000_000n), championMinSol: Number(POT_RULES.championMinLamports) / 1e9 },
+        lastWeek: lastWeek(Date.now()).id,
+        weeks: Object.values(pot.weeks).sort((a, z) => (a.id < z.id ? 1 : -1)).slice(0, 12).map((w) => ({
+          id: w.id,
+          champion: w.champion ? { mint: w.champion.mint, symbol: sym[w.champion.mint] ?? null, spent: s(w.champion.spent), bought: s(w.champion.bought), burned: s(w.champion.burned) } : null,
+          rebates: w.rebates.map((r) => ({ to: r.to, sol: s(r.lamports), sig: r.sig })),
+        })),
+        events: pot.events.slice(0, 40).map((e) => ({ kind: e.kind, week: e.week ?? null, mint: e.mint ?? null, symbol: e.mint ? sym[e.mint] ?? null : null, to: e.to ?? null, sig: e.sig, t: e.t, sol: s(e.sol), tokens: e.tokens != null ? s(e.tokens) : null })),
+      },
       rewards: { in: s(rewards.in), split: rewards.split.slice(-60).reverse().map((x) => ({ sig: x.sig, t: x.t, buyback: s(x.buyback), pot: s(x.pot), treasury: s(x.treasury) })) },
       coins: coins.map((c) => {
         const b = led[c.mint] ?? { in: 0n, spent: 0n, available: 0n, bought: 0n, burned: 0n, teamBurned: 0n, events: [] };
@@ -129,8 +158,8 @@ export function botStatus(env = process.env) {
     if (/\s/.test(String(v).trim())) return 'phrase';
     try { return keyFrom(v).publicKey.toBase58() === addr ? 'ok' : 'other-wallet'; } catch { return 'unreadable'; }
   };
-  const burn = check(env.BURN_KEY, cfg.burn), rewards = check(env.REWARDS_KEY, cfg.rewards);
-  return { secret: !!env.CRON_SECRET, burnKey: burn, rewardsKey: rewards, ready: !!env.CRON_SECRET && burn === 'ok' };
+  const burn = check(env.BURN_KEY, cfg.burn), rewards = check(env.REWARDS_KEY, cfg.rewards), pot = check(env.POT_KEY, cfg.pot);
+  return { secret: !!env.CRON_SECRET, burnKey: burn, rewardsKey: rewards, potKey: pot, ready: !!env.CRON_SECRET && burn === 'ok' };
 }
 const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
@@ -140,7 +169,16 @@ export async function burnRun({ auth = '', env = process.env, now = Date.now() }
   if (!env.BURN_KEY) return { status: 503, body: { error: 'Not set up', reason: 'NO_BURN_KEY' } };
   const d = new Date(now), day = d.toISOString().slice(0, 10), hour = runHour(day, env.CRON_SECRET);
   if (d.getUTCHours() !== hour) return { status: 200, body: { ran: false, why: 'Not this hour' } };
-  const report = await runBot({ conn: connect(env), cfg, keys: { burn: keyFrom(env.BURN_KEY), rewards: keyFrom(env.REWARDS_KEY) }, now, gapMs: [1000, 4000] });
+  const conn = connect(env);
+  const report = await runBot({ conn, cfg, keys: { burn: keyFrom(env.BURN_KEY), rewards: keyFrom(env.REWARDS_KEY) }, now, gapMs: [1000, 4000] });
+  // The community pot: pays the week that last ended, once (it checks its own books), if its key is set.
+  let pot = null;
+  if (env.POT_KEY && cfg.pot) {
+    try {
+      const r = await runPot({ conn, cfg, key: keyFrom(env.POT_KEY), coins: await loadJanusCoins(conn, cfg, await pumpGlobal(conn)), now, gapMs: [1000, 4000] });
+      pot = { week: r.week, rebates: r.rebates.length, buys: r.buys.length, burns: r.burns.length, errors: r.errors.map((e) => e.step) };
+    } catch { pot = { errors: ['pot'] }; } // no error text: it could carry the RPC address
+  }
   books = null;
-  return { status: 200, body: { ran: true, paid: report.paid.length, buys: report.buys.length, burns: report.burns.length, errors: report.errors.map((e) => e.step) } };
+  return { status: 200, body: { ran: true, paid: report.paid.length, buys: report.buys.length, burns: report.burns.length, errors: report.errors.map((e) => e.step), pot } };
 }

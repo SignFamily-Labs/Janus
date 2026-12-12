@@ -26,8 +26,8 @@ export function splitRewards(lamports) {
 }
 
 const keyOf = (k) => (typeof k === 'string' ? k : k.pubkey?.toBase58?.() ?? String(k.pubkey ?? k));
-const keysOf = (tx) => tx.transaction.message.accountKeys.map(keyOf);
-const delta = (tx, addr) => { const i = keysOf(tx).indexOf(addr); return i < 0 ? 0n : BigInt(tx.meta.postBalances[i]) - BigInt(tx.meta.preBalances[i]); };
+export const keysOf = (tx) => tx.transaction.message.accountKeys.map(keyOf);
+export const delta = (tx, addr) => { const i = keysOf(tx).indexOf(addr); return i < 0 ? 0n : BigInt(tx.meta.postBalances[i]) - BigInt(tx.meta.preBalances[i]); };
 export const memosOf = (tx) => {
   const out = [];
   const all = [...(tx.transaction.message.instructions ?? []), ...(tx.meta?.innerInstructions ?? []).flatMap((g) => g.instructions)];
@@ -35,7 +35,7 @@ export const memosOf = (tx) => {
   return out;
 };
 export const MEMO = 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr';
-const burnsIn = (tx, mint, authority = null) => {
+export const burnsIn = (tx, mint, authority = null) => {
   let n = 0n;
   const all = [...(tx.transaction.message.instructions ?? []), ...(tx.meta?.innerInstructions ?? []).flatMap((g) => g.instructions)];
   for (const ix of all) { const p = ix.parsed; if (p && (p.type === 'burn' || p.type === 'burnChecked') && p.info?.mint === mint && (!authority || p.info.authority === authority || p.info.multisigAuthority === authority)) n += BigInt(p.info.amount ?? p.info.tokenAmount?.amount ?? 0); }
@@ -45,7 +45,7 @@ const tokenDelta = (tx, owner, mint) => {
   const bal = (list) => (list ?? []).filter((b) => b.mint === mint && b.owner === owner).reduce((s, b) => s + BigInt(b.uiTokenAmount.amount), 0n);
   return bal(tx.meta.postTokenBalances) - bal(tx.meta.preTokenBalances);
 };
-const boughtIn = (tx, mint, owner) => {
+export const boughtIn = (tx, mint, owner) => {
   const bal = (list) => (list ?? []).filter((b) => b.mint === mint && b.owner === owner).reduce((s, b) => s + BigInt(b.uiTokenAmount.amount), 0n);
   return bal(tx.meta.postTokenBalances) - bal(tx.meta.preTokenBalances);
 };
