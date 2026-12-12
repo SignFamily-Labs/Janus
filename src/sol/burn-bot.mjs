@@ -35,11 +35,11 @@ export async function send(conn, kp, ixs, cu = 400_000) {
 }
 
 // The wallet addresses the books are kept for (public), from the site settings.
-export const walletsOf = (cfg) => ({ burn: cfg.burn, rewards: cfg.rewards ?? null, pot: cfg.pot ?? null, treasury: cfg.treasury ?? cfg.janus });
+export const walletsOf = (cfg) => ({ burn: cfg.burn, rewards: cfg.rewards ?? null, pot: cfg.pot ?? null, treasury: cfg.treasury ?? cfg.janus, team: cfg.team ?? null });
 
 // Read the books: every transaction on the burn and rewards wallets, through burn-lib. Shared with the public page.
 export async function ledgerNow({ conn, cfg, coins }) {
-  const w = walletsOf(cfg), addrs = [w.burn, w.rewards].filter(Boolean);
+  const w = walletsOf(cfg), addrs = [w.burn, w.rewards, w.team].filter(Boolean);
   const sigs = [...new Set((await Promise.all(addrs.map((a) => sigsSince(conn, new PublicKey(a), 0, { all: true })))).flatMap((x) => x.sigs))];
   const txs = (await readTxs(conn, sigs)).filter(Boolean);
   return readLedger(txs, { mints: coins.map((c) => c.mint), wallets: w, janusMint: cfg.janusMint ?? null });
@@ -119,7 +119,7 @@ export async function runBot({ conn, cfg, keys, now = Date.now(), dry = false, o
   for (const c of coins) {
     const b = books[c.mint];
     const avail = b ? (b.available < wallet - RESERVE ? b.available : wallet - RESERVE) : 0n;
-    const plan = planBuyback({ firstTradeAt: c.launchedAt, available: avail > 0n ? avail : 0n, now, rules });
+    const plan = planBuyback({ firstTradeAt: c.launchedAt, available: avail > 0n ? avail : 0n, now, rules, janus: c.mint === cfg.janusMint });
     const mintAcc = await conn.getAccountInfo(new PublicKey(c.mint));
     const tokenProgram = mintAcc.owner;
     if (!plan.ok) { report.skipped.push({ mint: c.mint, symbol: c.symbol, why: plan.why, waiting: String(b?.available ?? 0n) }); }

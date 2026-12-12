@@ -112,3 +112,26 @@ test('bot keys: Phantom text or key-file list; status says yes/no only', async (
   assert.equal(botStatus({}).ready, false);
   assert.ok(SOL_CONFIG.burn);
 });
+
+test('$JANUS: buybacks start after 24 h, other coins after 48 h', () => {
+  const h = 3600e3, now = 100 * h;
+  assert.equal(planBuyback({ firstTradeAt: now - 25 * h, available: 10n ** 9n, now, janus: true }).ok, true);
+  assert.match(planBuyback({ firstTradeAt: now - 23 * h, available: 10n ** 9n, now, janus: true }).why, /24 hours/);
+  assert.match(planBuyback({ firstTradeAt: now - 25 * h, available: 10n ** 9n, now }).why, /48 hours/);
+});
+
+test('team burns of $JANUS are counted apart; others’ burns and other coins are not', () => {
+  const TEAM = 'Team1111';
+  const burn = (mint, authority, amount) => ({ parsed: { type: 'burnChecked', info: { mint, authority, tokenAmount: { amount: String(amount) } } } });
+  const txs = [
+    tx({ t: 1, bal: { [TEAM]: [100, 95] }, ixs: [burn(J, TEAM, 5_000_000)] }),
+    tx({ t: 2, bal: { [TEAM]: [95, 90] }, ixs: [burn(J, TEAM, 5_000_000)] }),
+    tx({ t: 3, bal: { Other111: [9, 8] }, ixs: [burn(J, 'Other111', 7)] }),
+    tx({ t: 4, bal: { [TEAM]: [90, 85] }, ixs: [burn(M, TEAM, 9)] }),
+  ];
+  const { coins } = readLedger(txs, { mints: [J, M], wallets: { ...W, team: TEAM }, janusMint: J });
+  assert.equal(coins[J].teamBurned, 10_000_000n);
+  assert.equal(coins[J].burned, 0n); assert.equal(coins[J].spent, 0n);
+  assert.deepEqual(coins[J].events.map((e) => e.kind), ['team-burn', 'team-burn']);
+  assert.equal(coins[M], undefined);
+});

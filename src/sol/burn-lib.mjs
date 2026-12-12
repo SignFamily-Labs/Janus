@@ -8,6 +8,7 @@
 
 export const RULES = {
   startAfterMs: 48 * 3600e3, // a coin's buybacks start 48 h after its first trade
+  janusStartAfterMs: 24 * 3600e3, // $JANUS's own start 24 h after it goes live (the team burns its 1% before then)
   minLamports: 10_000_000n, // below 0.01 SOL waiting, roll over to the next day
   chunks: 3, // the day's buy is split into up to this many buys
   chunkMinLamports: 50_000_000n, // ...but no buy smaller than 0.05 SOL when splitting
@@ -32,10 +33,10 @@ export const memosOf = (tx) => {
   return out;
 };
 export const MEMO = 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr';
-const burnsIn = (tx, mint) => {
+const burnsIn = (tx, mint, authority = null) => {
   let n = 0n;
   const all = [...(tx.transaction.message.instructions ?? []), ...(tx.meta?.innerInstructions ?? []).flatMap((g) => g.instructions)];
-  for (const ix of all) { const p = ix.parsed; if (p && (p.type === 'burn' || p.type === 'burnChecked') && p.info?.mint === mint) n += BigInt(p.info.amount ?? p.info.tokenAmount?.amount ?? 0); }
+  for (const ix of all) { const p = ix.parsed; if (p && (p.type === 'burn' || p.type === 'burnChecked') && p.info?.mint === mint && (!authority || p.info.authority === authority || p.info.multisigAuthority === authority)) n += BigInt(p.info.amount ?? p.info.tokenAmount?.amount ?? 0); }
   return n;
 };
 const boughtIn = (tx, mint, owner) => {
@@ -44,18 +45,22 @@ const boughtIn = (tx, mint, owner) => {
 };
 
 // txs: parsed transactions touching the burn wallet or the rewards wallet (any order, repeats fine).
-// mints: base58 mints of Janus coins. wallets: { burn, rewards?, pot?, treasury? }; janusMint: $JANUS, if launched.
+// mints: base58 mints of Janus coins. wallets: { burn, rewards?, pot?, treasury?, team? }; janusMint: $JANUS, if launched.
+// Team burns: any burn of $JANUS signed by the team wallet (its 1% launch buy, burned in two tranches), counted apart.
 // Returns { coins: { [mint]: { in, spent, available, bought, burned, events: [...] } }, rewards: { in, split: [...] } }.
 export function readLedger(txs, { mints, wallets, janusMint = null }) {
   const set = new Set(mints), coins = {}, seen = new Set();
-  const coin = (m) => (coins[m] ??= { in: 0n, spent: 0n, bought: 0n, burned: 0n, events: [] });
+  const coin = (m) => (coins[m] ??= { in: 0n, spent: 0n, bought: 0n, burned: 0n, teamBurned: 0n, events: [] });
   const rewards = { in: 0n, split: [] };
   for (const tx of [...txs].sort((a, b) => (a.blockTime ?? 0) - (b.blockTime ?? 0))) {
     if (!tx?.meta || tx.meta.err) continue;
     const sig = tx.transaction.signatures[0]; if (seen.has(sig)) continue; seen.add(sig);
     const t = (tx.blockTime ?? 0) * 1000, logs = (tx.meta.logMessages ?? []).join('\n'), keys = keysOf(tx), memos = memosOf(tx);
     const tag = memos.map((m) => /^janus:(buyback|burn|split) ?(\S*)/.exec(m)).find(Boolean);
-    if (tag?.[1] === 'buyback' && set.has(tag[2])) {
+    const teamBurn = janusMint && wallets.team ? burnsIn(tx, janusMint, wallets.team) : 0n;
+    if (teamBurn > 0n) {
+      const c = coin(janusMint); c.teamBurned += teamBurn; c.events.push({ kind: 'team-burn', sig, t, sol: 0n, tokens: teamBurn });
+    } else if (tag?.[1] === 'buyback' && set.has(tag[2])) {
       const c = coin(tag[2]), used = -delta(tx, wallets.burn), got = boughtIn(tx, tag[2], wallets.burn);
       c.spent += used; c.bought += got; c.events.push({ kind: 'buyback', sig, t, sol: used, tokens: got });
     } else if (tag?.[1] === 'burn' && set.has(tag[2])) {
@@ -78,8 +83,9 @@ export function readLedger(txs, { mints, wallets, janusMint = null }) {
 
 // What the bot should do today for one coin. firstTradeAt: ms; available: lamports waiting; now: ms.
 // Returns { ok, why, buys: [lamports] }.
-export function planBuyback({ firstTradeAt, available, now, rules = RULES }) {
-  if (!firstTradeAt || now - firstTradeAt < rules.startAfterMs) return { ok: false, why: 'Buybacks start 48 hours after the first trade.', buys: [] };
+export function planBuyback({ firstTradeAt, available, now, rules = RULES, janus = false }) {
+  const wait = janus ? rules.janusStartAfterMs : rules.startAfterMs;
+  if (!firstTradeAt || now - firstTradeAt < wait) return { ok: false, why: `Buybacks start ${wait / 3600e3} hours after the first trade.`, buys: [] };
   if (available < rules.minLamports) return { ok: false, why: 'Less than 0.01 SOL waiting: rolls over to the next day.', buys: [] };
   const n = BigInt(Math.max(1, Math.min(rules.chunks, Number(available / rules.chunkMinLamports))));
   const each = available / n, buys = Array.from({ length: Number(n) }, (_, i) => (i === Number(n) - 1 ? available - each * (n - 1n) : each));

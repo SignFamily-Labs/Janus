@@ -91,12 +91,12 @@ export async function burnsNow(env = process.env) {
     books = {
       at: Date.now(), net: cfg.net, janusMint: cfg.janusMint ?? null, bot: botStatus(env),
       wallets: Object.fromEntries(addrs.map(([k, a], i) => [k, { address: a, sol: (bals[i]?.lamports ?? 0) / 1e9 }])),
-      rules: { startAfterHours: RULES.startAfterMs / 3600e3, minSol: Number(RULES.minLamports) / 1e9, maxBuysPerDay: RULES.chunks, janusSplit: { buyback: 40, pot: 35, treasury: 25 } },
+      rules: { startAfterHours: RULES.startAfterMs / 3600e3, janusStartAfterHours: RULES.janusStartAfterMs / 3600e3, minSol: Number(RULES.minLamports) / 1e9, maxBuysPerDay: RULES.chunks, janusSplit: { buyback: 40, pot: 35, treasury: 25 } },
       rewards: { in: s(rewards.in), split: rewards.split.slice(-60).reverse().map((x) => ({ sig: x.sig, t: x.t, buyback: s(x.buyback), pot: s(x.pot), treasury: s(x.treasury) })) },
       coins: coins.map((c) => {
-        const b = led[c.mint] ?? { in: 0n, spent: 0n, available: 0n, bought: 0n, burned: 0n, events: [] };
+        const b = led[c.mint] ?? { in: 0n, spent: 0n, available: 0n, bought: 0n, burned: 0n, teamBurned: 0n, events: [] };
         return { mint: c.mint, symbol: c.symbol, name: c.name, image: c.image ?? null, side: c.side ?? null, launchedAt: c.launchedAt,
-          in: s(b.in), spent: s(b.spent), waiting: s(b.available > 0n ? b.available : 0n), bought: s(b.bought), burned: s(b.burned), supply: s(supplyOf(c)),
+          in: s(b.in), spent: s(b.spent), waiting: s(b.available > 0n ? b.available : 0n), bought: s(b.bought), burned: s(b.burned), teamBurned: s(b.teamBurned), supply: s(supplyOf(c)),
           events: b.events.slice(0, 40).map((e) => ({ kind: e.kind, from: e.from ?? null, sig: e.sig, t: e.t, sol: s(e.sol), tokens: e.tokens != null ? s(e.tokens) : null })) };
       }),
     };
