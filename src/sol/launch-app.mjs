@@ -11,7 +11,7 @@ import { coinFace } from '../../site/js/coin-mark.js';
 import { SOCIAL_ICONS } from '../../site/js/social-icons.js';
 import { cleanSocial } from '../launch-lib.mjs';
 import { buildMetadata, SIDE_LABEL, solRefusal, janusShares, DEFAULT_SPLIT, curveStats } from './sol-lib.mjs';
-import { sideBadge, solContext, pumpGlobal } from './board.mjs';
+import { sideBadge, solContext, pumpGlobal, sendAndConfirm } from './board.mjs';
 import { solWallet } from './wallet.mjs';
 import { solConnect } from './header.mjs';
 
@@ -231,10 +231,7 @@ async function splitTx(mint, owner, shares) {
 }
 
 async function sendOk(signed, blockhash, lastValidBlockHeight) {
-  const sig = await st.conn.sendRawTransaction(signed.serialize(), { skipPreflight: false });
-  const res = await st.conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
-  if (res.value.err) throw new Error('custom program error: ' + JSON.stringify(res.value.err));
-  return sig;
+  return (await sendAndConfirm(st.conn, signed, { blockhash, lastValidBlockHeight })).sig;
 }
 
 const ex = (kind, id) => `${st.cfg.explorer}/${kind}/${id}${st.cfg.net === 'devnet' ? '?cluster=devnet' : ''}`;

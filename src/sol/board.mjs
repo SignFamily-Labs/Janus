@@ -16,6 +16,23 @@ export function rpcConnection(cfg, opts = 'confirmed') {
   return new Connection(new URL(cfg.proxy, location.origin).href, { ...o, wsEndpoint: cfg.rpc.replace(/^http/, 'ws') });
 }
 
+// Send a signed transaction and wait for it, by asking the RPC every half-second (the public websocket can lag by
+// seconds). Re-sends every 2 s until it lands, which helps when the network is busy. Returns { sig, slot }.
+export async function sendAndConfirm(conn, signed, { blockhash, lastValidBlockHeight }) {
+  const raw = signed.serialize();
+  const sig = await conn.sendRawTransaction(raw, { skipPreflight: false, maxRetries: 0 });
+  for (let i = 1; ; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    const { value: [s], context } = await conn.getSignatureStatuses([sig]);
+    if (s?.err) throw Object.assign(new Error('custom program error: ' + JSON.stringify(s.err)), { sig });
+    if (s && (s.confirmationStatus === 'confirmed' || s.confirmationStatus === 'finalized')) return { sig, slot: s.slot ?? context.slot };
+    if (i % 4 === 0) {
+      if ((await conn.getBlockHeight('confirmed')) > lastValidBlockHeight) throw new Error('block height exceeded');
+      conn.sendRawTransaction(raw, { skipPreflight: true, maxRetries: 0 }).catch(() => {});
+    }
+  }
+}
+
 let ctx = null;
 export async function solContext() {
   if (ctx) return ctx;

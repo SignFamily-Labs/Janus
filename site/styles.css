@@ -757,3 +757,15 @@ footer nav a{text-transform:uppercase;letter-spacing:.06em;font-size:var(--fs-12
 .steps.one{grid-template-columns:minmax(0,1fr)}
 .fbrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.fbrow input{max-width:160px}
 .status .errwhy{display:block;margin-top:6px;font:var(--fs-12) var(--mono);opacity:.75;overflow-wrap:anywhere}
+/* coin page: trades list */
+.tscroll{overflow-x:auto;margin:0 -4px}
+table.trades{width:100%;border-collapse:collapse;font-size:var(--fs-14);font-variant-numeric:tabular-nums}
+table.trades th{font:500 var(--fs-12) var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);text-align:left;padding:0 4px 8px;border-bottom:1px solid var(--line2)}
+table.trades td{padding:9px 4px;border-bottom:1px solid var(--line2);white-space:nowrap}
+table.trades .n{text-align:right}
+table.trades td.mono{font:var(--fs-12) var(--mono)}
+table.trades a{color:inherit}
+.tside{font:600 var(--fs-12) var(--mono);letter-spacing:.04em;text-transform:uppercase}
+.tside.buy{color:var(--blue)}
+.tside.sell{color:var(--bear)}
+table.trades th:nth-child(4),table.trades td:nth-child(4){padding-left:18px}

@@ -3,11 +3,13 @@ import { page } from './page.mjs';
 import BN from 'bn.js';
 import { Connection, PublicKey, Transaction, ComputeBudgetProgram } from '@solana/web3.js';
 import { NATIVE_MINT, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from '@solana/spl-token';
-import { PUMP_SDK, bondingCurvePda, feeSharingConfigPda, getBuyTokenAmountFromSolAmount, getSellSolAmountFromTokenAmount, computeFeesBps, canonicalPumpPoolPda } from '@pump-fun/pump-sdk';
-import { h } from '../../site/js/common.js';
+import bs58 from 'bs58';
+import { PUMP_PROGRAM_ID, PUMP_AMM_PROGRAM_ID, PUMP_SDK, bondingCurvePda, feeSharingConfigPda, getBuyTokenAmountFromSolAmount, getSellSolAmountFromTokenAmount, computeFeesBps, canonicalPumpPoolPda } from '@pump-fun/pump-sdk';
+import { h, fmt } from '../../site/js/common.js';
+import { parseTrade, mergeTrades } from './trades-lib.mjs';
 import { parseAmount, formatAmount, minOut } from '../trade-lib.mjs';
 import { SIDE_LABEL, isPubkey, solRefusal, SOL_RESERVE, janusCreator, curveStats, DEFAULT_SPLIT } from './sol-lib.mjs';
-import { solContext, pumpGlobal, rpcConnection } from './board.mjs';
+import { solContext, pumpGlobal, rpcConnection, sendAndConfirm } from './board.mjs';
 import { coinInfos } from './chain.mjs';
 import { solWallet } from './wallet.mjs';
 import { solConnect } from './header.mjs';
@@ -34,24 +36,26 @@ async function main() {
   st.mint = new PublicKey(mintId);
   st.curvePk = bondingCurvePda(st.mint);
   st.cfgPk = feeSharingConfigPda(st.mint);
-  const [global, feeConfig, cfgAcc] = await Promise.all([pumpGlobal(), st.sdk.fetchFeeConfig().catch(() => null), st.conn.getAccountInfo(st.cfgPk)]);
+  // Everything the page needs to start, asked for at once rather than one after another.
+  const [global, feeConfig, [cfgAcc, mintAcc, curveAcc], infos] = await Promise.all([
+    pumpGlobal(), st.sdk.fetchFeeConfig().catch(() => null),
+    st.conn.getMultipleAccountsInfo([st.cfgPk, st.mint, st.curvePk], 'confirmed'),
+    coinInfos(st.conn, [st.mint]).catch((e) => { console.warn(e); return [null]; })]);
   st.global = global; st.feeConfig = feeConfig;
-  const mintAcc = await st.conn.getAccountInfo(st.mint);
-  if (!mintAcc) { fail('Coin not found', 'No coin lives at this address on ' + st.cfg.net + '.'); return; }
+  if (!mintAcc || !curveAcc) { fail('Coin not found', 'No coin lives at this address on ' + st.cfg.net + '.'); return; }
   st.tokenProgram = mintAcc.owner.equals(TOKEN_2022_PROGRAM_ID) ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;
-  await loadPool();
-  if (!st.curve) { fail('Coin not found', 'No coin lives at this address on ' + st.cfg.net + '.'); return; }
+  await setCurve(curveAcc);
   // Only coins whose creator fee split is Janus 10 / burn 30 / creator 60, locked, count as Janus coins.
   st.creator = cfgAcc ? janusCreator(PUMP_SDK.decodeSharingConfig(cfgAcc), st.cfg) : null;
   if (!st.creator) { fail('Not a Janus coin', 'This coin was not launched through Janus.'); return; }
-  [st.coin] = await coinInfos(st.conn, [st.mint]);
+  st.coin = infos[0] ?? (await coinInfos(st.conn, [st.mint]))[0];
   st.dec = 6;
   st.supply = BigInt(st.curve.tokenTotalSupply.toString());
   document.title = `${st.coin.name} ($${st.coin.symbol}) · Janus`;
   render();
-  window.addEventListener('janus:solwallet', () => balances().then(paint));
+  window.addEventListener('janus:solwallet', () => { balances().then(paint); paintTrades(); });
   await solWallet.restore();
-  await balances(); paint();
+  await balances(); paint(); paintTrades();
   setInterval(refreshLive, 15_000);
 }
 
@@ -59,7 +63,7 @@ async function main() {
 async function refreshLive() {
   if (document.hidden || st.busy) return;
   try {
-    await loadPool(); paintStats();
+    await loadPool(); paintStats(); loadTrades();
     const amt = parseAmount(el.t.amount.value, inDec());
     if (amt && !st.quoting) { const q = await quoteNow(amt); if (!st.busy && parseAmount(el.t.amount.value, inDec()) === amt) { st.quote = q; paint(); } }
   } catch (e) { if (!/429/.test(e.message)) console.warn('refresh failed', e); }
@@ -73,6 +77,9 @@ async function loadPool(minSlot) {
     try { acc = await st.conn.getAccountInfo(st.curvePk, minSlot ? { commitment: 'confirmed', minContextSlot: minSlot } : 'confirmed'); break; }
     catch (e) { if (!minSlot || i >= 8 || !/context slot/i.test(e.message)) throw e; await new Promise((r) => setTimeout(r, 500)); }
   }
+  await setCurve(acc);
+}
+async function setCurve(acc) {
   st.curveAcc = acc;
   st.curve = acc ? PUMP_SDK.decodeBondingCurve(acc) : null;
   st.stats = st.curve ? curveStats(st.curve, st.global) : null;
@@ -105,6 +112,7 @@ function render() {
   if (c.image) av.append(h('img', { src: c.image, alt: '', referrerpolicy: 'no-referrer' })); else av.textContent = c.symbol.slice(0, 2);
   el.stats = h('div', { class: 'card' });
   el.holders = h('div', { class: 'card' }, h('h3', { text: 'Top holders' }), h('p', { class: 'note', text: 'Loading…' }));
+  el.trades = h('div', { class: 'card' }, h('h3', { text: 'Trades' }), h('p', { class: 'note', text: 'Loading…' }));
   el.trade = h('div', { class: 'card trade', id: 'trade' });
   const addr = (label, a, kind) => h('div', { style: 'margin-bottom:14px' }, h('div', { class: 'note', text: label }),
     h('a', { class: 'addr', href: ex(kind, a), target: '_blank', rel: 'noopener noreferrer', text: a + ' ↗' }));
@@ -116,7 +124,7 @@ function render() {
         h('span', { class: 'pill say', text: 'Paired with SOL' }), st.cfg.net === 'devnet' ? h('span', { class: 'pill say', text: 'Devnet test coin' }) : null)),
       h('div', { class: 'cta' }, h('a', { class: 'btn primary', href: '#trade', text: 'Buy or sell ↓', onclick: (e) => { e.preventDefault(); el.trade.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); } }))),
     h('div', { class: 'cgrid' },
-      h('div', { class: 'stack' }, el.stats, el.holders,
+      h('div', { class: 'stack' }, el.stats, el.trades, el.holders,
         h('div', { class: 'card' }, h('h3', { text: 'Details' }), addr('Token', c.mint, 'address'), addr('Bonding curve', st.curvePk.toBase58(), 'address'), addr('Creator', st.creator, 'address'), addr('Fee split (locked)', st.cfgPk.toBase58(), 'address'),
           c.description ? h('p', { class: 'note', style: 'white-space:pre-line', text: c.description }) : null,
           h('p', { class: 'note', text: 'Prices are set only by trading. Names, images and links are written by the creator and are not endorsed by Janus.' }))),
@@ -124,6 +132,82 @@ function render() {
   paintStats();
   mountTrade();
   loadHolders();
+  loadTrades();
+}
+
+// ---- Trades: buys and sells on the curve, and in the pool after graduation. Newest first, 20 at a time.
+const TRADES_PAGE = 20;
+const tr = { list: [], cursors: null, more: false, loading: false };
+function tradeSources() {
+  const src = [st.curvePk];
+  if (st.pool) src.push(st.pool.pk);
+  return src;
+}
+async function fetchTrades(cursors) {
+  const sources = tradeSources();
+  const pages = await Promise.all(sources.map((a, i) => (cursors && cursors[i] === null ? [] : st.conn.getSignaturesForAddress(a, { limit: TRADES_PAGE, before: cursors?.[i] ?? undefined }, 'confirmed'))));
+  const known = new Set(tr.list.map((t) => t.sig));
+  const sigs = [...new Set(pages.flat().filter((x) => !x.err && !known.has(x.signature)).map((x) => x.signature))];
+  const txs = [];
+  for (let i = 0; i < sigs.length; i += 20) txs.push(...(await st.conn.getParsedTransactions(sigs.slice(i, i + 20), { maxSupportedTransactionVersion: 0, commitment: 'confirmed' })));
+  const opts = { events: tradeEvents, mint: st.mint.toBase58(), curve: st.curvePk.toBase58(), poolSolVault: st.pool ? getAssociatedTokenAddressSync(NATIVE_MINT, st.pool.pk, true, TOKEN_PROGRAM_ID).toBase58() : null };
+  return { trades: txs.map((t) => parseTrade(t, opts)).filter(Boolean), next: pages.map((p) => (p.length === TRADES_PAGE ? p.at(-1).signature : null)) };
+}
+// The trade records the curve and pool programs log (inner instructions: an 8-byte tag, then the event).
+// SOL is what the trader paid or got, fees included.
+function tradeEvents(tx) {
+  const out = [];
+  for (const g of tx.meta?.innerInstructions ?? []) for (const ix of g.instructions) {
+    if (!ix.data) continue;
+    const pid = ix.programId?.toBase58?.() ?? String(ix.programId);
+    const curve = pid === PUMP_PROGRAM_ID.toBase58(), amm = pid === PUMP_AMM_PROGRAM_ID.toBase58();
+    if (!curve && !amm) continue;
+    const d = Buffer.from(bs58.decode(ix.data)).subarray(16);
+    try {
+      if (curve) {
+        const e = PUMP_SDK.decodeTradeEventBc(d);
+        const sol = BigInt(e.solAmount.toString()), fees = BigInt(e.fee.toString()) + BigInt(e.creatorFee.toString());
+        out.push({ mint: e.mint.toBase58(), user: e.user.toBase58(), sol: e.isBuy ? sol + fees : sol - fees });
+      } else if (st.pool) {
+        const buy = /Instruction: Buy/.test((tx.meta.logMessages ?? []).join(' '));
+        const e = buy ? PUMP_SDK.decodeBuyEventAmm(d) : PUMP_SDK.decodeSellEventAmm(d);
+        if (e.pool?.toBase58() === st.pool.pk.toBase58()) out.push({ mint: st.mint.toBase58(), user: e.user.toBase58(), sol: BigInt((buy ? e.userQuoteAmountIn : e.userQuoteAmountOut).toString()) });
+      }
+    } catch { /* another kind of event */ }
+  }
+  return out;
+}
+
+async function loadTrades(more = false) {
+  if (tr.loading) return;
+  tr.loading = true;
+  try {
+    const { trades, next } = await fetchTrades(more ? tr.cursors : null);
+    tr.list = mergeTrades(tr.list, trades);
+    if (more || !tr.cursors) { tr.cursors = next; tr.more = next.some(Boolean); }
+    paintTrades();
+  } catch (e) {
+    if (!/429/.test(e.message)) console.error(e);
+    if (!tr.list.length) el.trades.replaceChildren(h('h3', { text: 'Trades' }), h('p', { class: 'note', text: 'The trade list is unavailable right now. Try again in a minute.' }));
+  } finally { tr.loading = false; }
+}
+function paintTrades() {
+  if (!el.trades || !tr.cursors) return;
+  const me = solWallet.account, sym = st.coin.symbol;
+  const who = (a) => (a === me ? 'you' : a.slice(0, 4) + '…' + a.slice(-4)) + (a === st.creator ? ' · creator' : '');
+  const rows = tr.list.map((t) => h('tr', { class: t.side },
+    h('td', {}, h('span', { class: 'tside ' + t.side, text: t.launch ? 'Launch buy' : t.side === 'buy' ? 'Buy' : 'Sell' })),
+    h('td', { class: 'n', text: formatAmount(t.tokens, st.dec, 0) }),
+    h('td', { class: 'n', text: formatAmount(((t.sol + 50_000n) / 100_000n) * 100_000n, SOL_DEC, 4) + ' SOL' }), // to the nearest 0.0001
+    h('td', { class: 'mono', text: who(t.trader) }),
+    h('td', { class: 'n' }, h('a', { href: ex('tx', t.sig), target: '_blank', rel: 'noopener noreferrer', title: new Date(t.time).toLocaleString(), text: fmt.ago(t.time) + ' ↗' }))));
+  el.trades.replaceChildren(h('h3', { text: 'Trades' }),
+    tr.list.length
+      ? h('div', { class: 'tscroll' }, h('table', { class: 'trades' },
+        h('thead', {}, h('tr', {}, ...['Side', '$' + sym, 'SOL', 'Trader', 'When'].map((x, i) => h('th', { class: i && i < 3 ? 'n' : i === 4 ? 'n' : '', text: x })))),
+        h('tbody', {}, rows)))
+      : h('p', { class: 'note', text: 'No trades yet. Be the first.' }),
+    tr.more ? h('button', { class: 'btn', type: 'button', style: 'margin-top:14px', text: tr.loading ? 'Loading…' : 'Load more', onclick: () => loadTrades(true) }) : '');
 }
 
 function paintStats() {
@@ -314,12 +398,10 @@ async function trade() {
     setStatus(`Confirm the trade in ${solWallet.name}…`);
     const [signed] = await solWallet.signAll([tx]);
     setStatus('Sent. Waiting for it to land…');
-    const sig = await st.conn.sendRawTransaction(signed.serialize());
-    const res = await st.conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
-    if (res.value.err) throw new Error('custom program error: ' + JSON.stringify(res.value.err));
+    const { sig, slot } = await sendAndConfirm(st.conn, signed, { blockhash, lastValidBlockHeight });
     setStatus([`${sell ? 'Sold' : 'Bought'}. `, h('a', { href: ex('tx', sig), target: '_blank', rel: 'noopener noreferrer', text: 'View transaction ↗' })], 'ok');
     el.t.amount.value = ''; st.quote = null;
-    await loadPool(res.context.slot); paintStats(); loadHolders();
+    await loadPool(slot); paintStats(); loadHolders(); loadTrades();
   } catch (e) { console.error(e); setStatus(solRefusal(e), 'bad'); }
   st.busy = false;
   await balances(); paint();

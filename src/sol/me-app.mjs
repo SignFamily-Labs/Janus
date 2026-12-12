@@ -8,7 +8,7 @@ import { h, $ } from '../../site/js/common.js';
 import { solRefusal, DEFAULT_SPLIT } from './sol-lib.mjs';
 import { solWallet } from './wallet.mjs';
 import { solConnect, notice } from './header.mjs';
-import { solContext, janusCoins, coinHref, solAvatar, sideBadge, fmtSol, fmtPct } from './board.mjs';
+import { sendAndConfirm, solContext, janusCoins, coinHref, solAvatar, sideBadge, fmtSol, fmtPct } from './board.mjs';
 
 page('/me');
 const body = $('#body');
@@ -91,9 +91,7 @@ async function claim(c, btn) {
     tx.recentBlockhash = blockhash;
     const [signed] = await solWallet.signAll([tx]);
     btn.textContent = 'Paying out…';
-    const sig = await conn.sendRawTransaction(signed.serialize());
-    const out = await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
-    if (out.value.err) throw new Error('custom program error: ' + JSON.stringify(out.value.err));
+    const { sig } = await sendAndConfirm(conn, signed, { blockhash, lastValidBlockHeight });
     notice([c.graduated ? `Paid out $${c.symbol}'s fees, including the pool's, to all three wallets. ` : `Paid out $${c.symbol}'s fees: about ${fmtSol(c.creatorFee)} to you. `, h('a', { href: `${cfg.explorer}/tx/${sig}${cfg.net === 'devnet' ? '?cluster=devnet' : ''}`, target: '_blank', rel: 'noopener noreferrer', text: 'View transaction ↗' })], 'ok');
     await render();
   } catch (e) {
