@@ -78,3 +78,15 @@ test('burn run refuses without the secret, and waits for its hour', async () => 
   const now = Date.UTC(2026, 11, 12, (runHour('2026-12-12', 'y') + 1) % 24);
   assert.equal((await burnRun({ auth: 'Bearer y', env: { CRON_SECRET: 'y', BURN_KEY: '[1]' }, now })).body.ran, false);
 });
+
+test('mainnet settings: same keys as devnet, valid addresses, no devnet leftovers', async () => {
+  const fs = await import('node:fs');
+  const { PublicKey } = await import('@solana/web3.js');
+  const dev = JSON.parse(fs.readFileSync(new URL('../site/sol.json', import.meta.url)));
+  const main = JSON.parse(fs.readFileSync(new URL('../site/sol.mainnet.json', import.meta.url)));
+  assert.deepEqual(Object.keys(main).sort(), Object.keys(dev).sort());
+  assert.equal(main.net, 'mainnet');
+  for (const k of ['janus', 'burn', 'treasury', 'rewards', 'pot']) { new PublicKey(main[k]); assert.notEqual(main[k], dev[k], k + ' is still the devnet wallet'); }
+  assert.equal(main.treasury, main.janus); // Janus's 10% lands in the treasury
+  assert.equal(new Set([main.janus, main.burn, main.rewards, main.pot]).size, 4);
+});
