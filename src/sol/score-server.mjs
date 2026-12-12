@@ -4,9 +4,7 @@ import { Connection, PublicKey } from '@solana/web3.js';
 import { OnlinePumpSdk } from '@pump-fun/pump-sdk';
 import { upstreamFor } from './rpc-lib.mjs';
 import { buildScore } from './score-lib.mjs';
-import { readFileSync } from 'node:fs';
-
-const cfg = JSON.parse(readFileSync(new URL('../../site/sol.json', import.meta.url), 'utf8'));
+import { SOL_CONFIG as cfg } from './sol-config.mjs';
 
 const FRESH_MS = 60_000;
 let last = null, running = null, global = null;

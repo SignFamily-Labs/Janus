@@ -33,3 +33,9 @@ test('sells count toward volume but take SOL out', () => {
   const { sides, lead } = tallySides(coins, [t('R1', 'sell', 2, 'a'), t('B1', 'buy', 1, 'b')]);
   assert.equal(sides.bear.netIn, -2); assert.equal(sides.bear.volume, 2); assert.equal(lead, 'bear');
 });
+
+test('server network settings match the pages’ sol.json', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { SOL_CONFIG } = await import('../src/sol/sol-config.mjs');
+  assert.deepEqual(SOL_CONFIG, JSON.parse(readFileSync(new URL('../site/sol.json', import.meta.url), 'utf8')));
+});
