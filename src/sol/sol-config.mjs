@@ -1,16 +1,16 @@
-// Network settings for the server functions. Must match site/sol.json (the pages read that one); a test checks.
+// Network settings for the server functions. Must match site/sol.json (a copy of sol.mainnet.json or sol.devnet.json) (the pages read that one); a test checks.
 // Kept in code because Vercel does not ship the static site folder with functions.
 export const SOL_CONFIG = {
-  "net": "devnet",
-  "rpc": "https://api.devnet.solana.com",
+  "net": "mainnet",
+  "rpc": "https://api.mainnet-beta.solana.com",
   "proxy": "/api/sol/rpc",
   "explorer": "https://explorer.solana.com",
   "upload": "/api/sol/upload",
-  "lut": "CTBUek95kdXhHrqtGbDx8WCAr82cau5NTrgGa6ensFoP",
-  "janus": "6CJUynQY2AEJ9WsqJKETXNb2pdQcDW1rHSdyBoQ5jqQL",
-  "burn": "7UxHbttyfpkqCrwxwFjrV2eyUmt9Nnoy1H8kBKMUaPE5",
-  "treasury": "6CJUynQY2AEJ9WsqJKETXNb2pdQcDW1rHSdyBoQ5jqQL",
-  "rewards": "4fxzKCGVDAwvTkk4VSDga8xdocPzJFoyfZCpXVGCfRDS",
-  "pot": "9zBRdH4b2526KQinWVw6EkYM7Xa6vDfQgSNf3DbPjgHt",
-  "janusMint": "7koV7vULm9jY7266T4JWpLNSRuiWJ2T8mKuaiZrV992z"
+  "lut": null,
+  "janus": "32Di26YKqGry2XArzvoyAQgXH59cvQdX3d3Q4GGNARP5",
+  "burn": "CdPt3RhxmgkMa4apph1i4bzjq5eqEp4btEwuHgE9an6J",
+  "treasury": "32Di26YKqGry2XArzvoyAQgXH59cvQdX3d3Q4GGNARP5",
+  "rewards": "3gEDVgnDi5vfqiY1kXPXa88MG1tivKQ3YGy9fHUVN66T",
+  "pot": "6D4zTsXTvSTsGdQUwwu5aQSJTtbTjq4GtUkx8CmSWiAT",
+  "janusMint": null
 };

@@ -79,14 +79,16 @@ test('burn run refuses without the secret, and waits for its hour', async () => 
   assert.equal((await burnRun({ auth: 'Bearer y', env: { CRON_SECRET: 'y', BURN_KEY: '[1]' }, now })).body.ran, false);
 });
 
-test('mainnet settings: same keys as devnet, valid addresses, no devnet leftovers', async () => {
+test('mainnet settings: same keys as devnet, valid addresses, no devnet leftovers; the site runs one of them', async () => {
   const fs = await import('node:fs');
   const { PublicKey } = await import('@solana/web3.js');
-  const dev = JSON.parse(fs.readFileSync(new URL('../site/sol.json', import.meta.url)));
+  const dev = JSON.parse(fs.readFileSync(new URL('../site/sol.devnet.json', import.meta.url)));
   const main = JSON.parse(fs.readFileSync(new URL('../site/sol.mainnet.json', import.meta.url)));
   assert.deepEqual(Object.keys(main).sort(), Object.keys(dev).sort());
   assert.equal(main.net, 'mainnet');
   for (const k of ['janus', 'burn', 'treasury', 'rewards', 'pot']) { new PublicKey(main[k]); assert.notEqual(main[k], dev[k], k + ' is still the devnet wallet'); }
   assert.equal(main.treasury, main.janus); // Janus's 10% lands in the treasury
   assert.equal(new Set([main.janus, main.burn, main.rewards, main.pot]).size, 4);
+  const live = JSON.parse(fs.readFileSync(new URL('../site/sol.json', import.meta.url)));
+  assert.ok([JSON.stringify(main), JSON.stringify(dev)].includes(JSON.stringify(live)), 'site/sol.json must be a copy of sol.mainnet.json or sol.devnet.json');
 });
