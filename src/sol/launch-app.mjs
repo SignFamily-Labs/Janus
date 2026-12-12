@@ -10,7 +10,7 @@ import { h } from '../../site/js/common.js';
 import { coinFace } from '../../site/js/coin-mark.js';
 import { SOCIAL_ICONS } from '../../site/js/social-icons.js';
 import { cleanSocial } from '../launch-lib.mjs';
-import { buildMetadata, SIDE_LABEL, solRefusal, janusShares, DEFAULT_SPLIT, curveStats } from './sol-lib.mjs';
+import { buildMetadata, SIDE_LABEL, solRefusal, janusShares, DEFAULT_SPLIT, curveStats, isPubkey } from './sol-lib.mjs';
 import { sideBadge, solContext, pumpGlobal, sendAndConfirm, latestBlockhash, signFresh, expiredText, errDetail } from './board.mjs';
 import { solWallet } from './wallet.mjs';
 import { solConnect } from './header.mjs';
@@ -34,6 +34,7 @@ async function init() {
   $('launch').addEventListener('click', onLaunch);
   renderPairs();
   $('firstbuy').addEventListener('input', refresh);
+  $('feeto').addEventListener('input', refresh);
   feeFacts().catch((e) => { console.error(e); $('pv-fee').textContent = 'n/a'; $('pv-share').textContent = '60% of it'; $('pv-grad').textContent = 'When the curve fills'; });
   window.addEventListener('janus:solwallet', refresh);
   await solWallet.restore();
@@ -109,6 +110,9 @@ function refresh() {
     ? `About ${formatAmount(fb.tokens, 6, 0)} $${sy || 'COIN'}, ${+fb.pct.toFixed(2)}% of the 1B supply, plus the trading fee. Public on chain like every buy.`
     : 'Buy your own coin in the launch itself, at the opening price, before anyone else can. Public on chain like every buy.');
   $('firstbuy').toggleAttribute('aria-invalid', !!fb.err);
+  const ft = feeTo();
+  $('feeto').toggleAttribute('aria-invalid', !!ft.err);
+  $('feetonote').textContent = ft.err ?? (ft.address ? `Your 60% goes to ${ft.address.slice(0, 4)}…${ft.address.slice(-4)}, locked for good. That wallet sees the coin under My coins and can pay out its fees.` : 'Locked at launch like the rest of the split. That wallet sees the coin under My coins and can pay out its fees.');
   const need = [], at = [];
   const miss = (label, id) => { need.push(label); at.push(id); };
   if (!st.side) miss('pick a side', 'side-bull');
@@ -118,6 +122,7 @@ function refresh() {
   if (st.image && st.image.size > 2 * 1024 * 1024) miss('a smaller image (2 MB max)', 'image');
   if (soc.bad.length) miss('fix the links', 'soc-' + SOCIALS.find((k) => $('soc-' + k).getAttribute('aria-invalid') === 'true'));
   if (fb.err) miss('fix the first buy', 'firstbuy');
+  if (ft.err) miss('fix the fee wallet', 'feeto');
   if (!$('risk').checked) miss('tick the risk note', 'risk');
   st.need = at;
   const b = $('launch');
@@ -148,7 +153,7 @@ async function onLaunch() {
     log(`Building the launch. ${solWallet.name} will ask you to approve two transactions at once…`);
     const mint = Keypair.generate();
     const owner = new PublicKey(solWallet.account);
-    const shares = janusShares({ janus: st.cfg.janus, burn: st.cfg.burn, creator: owner.toBase58() }).map((x) => ({ ...x, address: new PublicKey(x.address) }));
+    const shares = janusShares({ janus: st.cfg.janus, burn: st.cfg.burn, creator: feeTo().address ?? owner.toBase58() }).map((x) => ({ ...x, address: new PublicKey(x.address) }));
     // 1) create the coin. 2) lock the creator fee split: Janus 10, burn 30, creator 60. Too big for one transaction.
     // With a first buy, the buy rides in the create transaction, so nobody can buy before the creator.
     const fb = firstBuy();
@@ -191,6 +196,15 @@ async function onLaunch() {
 
 // The optional first buy: SOL typed in, tokens it buys on a fresh curve (fees included), and the share of supply.
 const FIRST_BUY_MAX_PCT = 20; // a creator holding more than this would put buyers off and is likely a typo
+// Optional: where the creator's 60% goes, if not the launching wallet. Not a Janus fee wallet.
+function feeTo() {
+  const v = $('feeto').value.trim();
+  if (!v) return { address: null };
+  if (!isPubkey(v)) return { err: 'That is not a Solana address.' };
+  if (v === st.cfg.janus || v === st.cfg.burn) return { err: 'That is a Janus fee wallet. Use your own wallet or leave it empty.' };
+  return { address: v };
+}
+
 function firstBuy() {
   const raw = $('firstbuy').value.trim();
   if (!raw || Number(raw) === 0) return { lamports: 0n };

@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readLedger, planBuyback, splitRewards, RULES } from '../src/sol/burn-lib.mjs';
+
+const BURN = 'Burn1111', REW = 'Rew11111', POT = 'Pot11111', TRE = 'Tre11111', M = 'MintA111', J = 'Janus111';
+let n = 0;
+// A parsed transaction: balances by address, logs, memos, token balances, parsed inner instructions.
+function tx({ t, bal = {}, logs = [], memo, tokens, ixs = [] }) {
+  const keys = Object.keys(bal);
+  return { blockTime: t, transaction: { signatures: ['s' + ++n], message: { accountKeys: keys.map((k) => ({ pubkey: k })), instructions: [...(memo ? [{ program: 'spl-memo', parsed: memo }] : []), ...ixs] } },
+    meta: { err: null, logMessages: logs, preBalances: keys.map((k) => bal[k][0]), postBalances: keys.map((k) => bal[k][1]),
+      preTokenBalances: tokens ? [{ mint: tokens.mint, owner: BURN, uiTokenAmount: { amount: String(tokens.pre) } }] : [],
+      postTokenBalances: tokens ? [{ mint: tokens.mint, owner: BURN, uiTokenAmount: { amount: String(tokens.post) } }] : [] } };
+}
+const W = { burn: BURN, rewards: REW, pot: POT, treasury: TRE };
+
+test('fees in, buyback and burn out, per coin', () => {
+  const txs = [
+    tx({ t: 1, logs: ['Program log: Instruction: DistributeCreatorFees'], bal: { [BURN]: [0, 30_000_000], [M]: [5, 5] } }),
+    tx({ t: 2, memo: 'janus:buyback ' + M, bal: { [BURN]: [30_000_000, 7_950_000] }, tokens: { mint: M, pre: 0, post: 1000 } }),
+    tx({ t: 3, memo: 'janus:burn ' + M, bal: { [BURN]: [7_950_000, 9_980_000] }, ixs: [{ parsed: { type: 'burnChecked', info: { mint: M, tokenAmount: { amount: '1000' } } } }] }),
+  ];
+  const { coins } = readLedger(txs, { mints: [M], wallets: W });
+  const c = coins[M];
+  assert.equal(c.in, 30_000_000n); assert.equal(c.bought, 1000n); assert.equal(c.burned, 1000n);
+  assert.equal(c.spent, 22_050_000n - 2_030_000n); // the burn's closed account gives its rent back
+  assert.equal(c.available, c.in - c.spent);
+  assert.deepEqual(c.events.map((e) => e.kind), ['burn', 'buyback', 'in']);
+});
+
+test('$JANUS: payout to the rewards wallet, then the split sends its buyback share', () => {
+  const txs = [
+    tx({ t: 1, logs: ['Instruction: DistributeCreatorFees'], bal: { [BURN]: [0, 30n], [REW]: [0, 60_000_000], [J]: [1, 1] } }),
+    tx({ t: 2, memo: 'janus:split', bal: { [REW]: [60_000_000, 0], [BURN]: [30, 10_000_030], [POT]: [0, 35_000_000], [TRE]: [0, 15_000_000] } }),
+  ];
+  const { coins, rewards } = readLedger(txs, { mints: [J], wallets: W, janusMint: J });
+  assert.equal(rewards.in, 60_000_000n);
+  assert.deepEqual(rewards.split.map((x) => [x.buyback, x.pot, x.treasury]), [[10_000_000n, 35_000_000n, 15_000_000n]]);
+  assert.equal(coins[J].in, 30n + 10_000_000n);
+});
+
+test('ignores failed, repeated, untagged and other coins', () => {
+  const ok = tx({ t: 1, logs: ['Instruction: DistributeCreatorFees'], bal: { [BURN]: [0, 100], [M]: [0, 0] } });
+  const failed = tx({ t: 2, logs: ['Instruction: DistributeCreatorFees'], bal: { [BURN]: [0, 999], [M]: [0, 0] } }); failed.meta.err = { x: 1 };
+  const other = tx({ t: 3, memo: 'janus:buyback NotOurs', bal: { [BURN]: [100, 0] } });
+  const plain = tx({ t: 4, bal: { [BURN]: [100, 50] } });
+  const { coins } = readLedger([ok, ok, failed, other, plain], { mints: [M], wallets: W });
+  assert.equal(coins[M].in, 100n); assert.equal(coins[M].spent, 0n); assert.equal(Object.keys(coins).length, 1);
+});
+
+test('split of the rewards: 10 / 35 / 15 of 60, nothing lost to rounding', () => {
+  const s = splitRewards(60_000_001n);
+  assert.equal(s.buyback, 10_000_000n); assert.equal(s.pot, 35_000_000n); assert.equal(s.buyback + s.pot + s.treasury, 60_000_001n);
+});
+
+test('plan: waits 48 h, rolls over small amounts, splits big ones', () => {
+  const day = 24 * 3600e3, now = 10 * day;
+  assert.equal(planBuyback({ firstTradeAt: now - day, available: 10n ** 9n, now }).ok, false);
+  assert.match(planBuyback({ firstTradeAt: now - 3 * day, available: 9_999_999n, now }).why, /rolls over/);
+  assert.deepEqual(planBuyback({ firstTradeAt: now - 3 * day, available: 20_000_000n, now }).buys, [20_000_000n]);
+  const big = planBuyback({ firstTradeAt: now - 3 * day, available: 1_000_000_001n, now });
+  assert.equal(big.buys.length, RULES.chunks); assert.equal(big.buys.reduce((a, b) => a + b, 0n), 1_000_000_001n);
+});
+
+test('run hour: one fixed hour per day and secret, spread over the day', async () => {
+  const { runHour } = await import('../src/sol/server.mjs');
+  assert.equal(runHour('2026-12-12', 'a'), runHour('2026-12-12', 'a'));
+  const hours = new Set(Array.from({ length: 60 }, (_, i) => runHour(`2027-01-${i}`, 'secret')));
+  assert.ok(hours.size > 12);
+  for (const x of hours) assert.ok(x >= 0 && x < 24);
+});
+
+test('burn run refuses without the secret, and waits for its hour', async () => {
+  const { burnRun, runHour } = await import('../src/sol/server.mjs');
+  assert.equal((await burnRun({ auth: 'Bearer x', env: { CRON_SECRET: 'y', BURN_KEY: '[1]' } })).status, 401);
+  assert.equal((await burnRun({ auth: '', env: {} })).status, 401);
+  assert.equal((await burnRun({ auth: 'Bearer y', env: { CRON_SECRET: 'y' } })).body.reason, 'NO_BURN_KEY');
+  const now = Date.UTC(2026, 11, 12, (runHour('2026-12-12', 'y') + 1) % 24);
+  assert.equal((await burnRun({ auth: 'Bearer y', env: { CRON_SECRET: 'y', BURN_KEY: '[1]' }, now })).body.ran, false);
+});

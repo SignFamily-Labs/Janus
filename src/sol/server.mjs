@@ -68,3 +68,54 @@ async function readChart(mintStr, env) {
   const start = curveHist.complete && curveHist.first && t0 ? { t: curveHist.first, price: (s0 / 1e9) / (t0 / 1e6) } : null;
   return { at: Date.now(), mint: mintStr, supply, graduated: !!curve.complete, start, complete: venues.every((v) => v.complete), trades };
 }
+
+// ---- buyback & burn: the public books (a minute fresh) and the daily run
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { Keypair } from '@solana/web3.js';
+import { loadJanusCoins } from './coins-lib.mjs';
+import { ledgerNow, runBot, walletsOf } from './burn-bot.mjs';
+import { RULES } from './burn-lib.mjs';
+
+const BOOKS_MS = 60_000;
+let books = null, booksRun = null;
+const s = (x) => String(x);
+export async function burnsNow(env = process.env) {
+  if (books && Date.now() - books.at < BOOKS_MS) return books;
+  booksRun ??= (async () => {
+    const conn = connect(env), coins = await loadJanusCoins(conn, cfg, await pumpGlobal(conn));
+    const { coins: led, rewards } = await ledgerNow({ conn, cfg, coins });
+    const w = walletsOf(cfg), addrs = Object.entries({ ...w, janus: cfg.janus }).filter(([, a]) => a);
+    const bals = await conn.getMultipleAccountsInfo(addrs.map(([, a]) => new PublicKey(a)));
+    const supplyOf = (c) => BigInt(Math.round((c.supply ?? 0) * 1e6));
+    books = {
+      at: Date.now(), net: cfg.net, janusMint: cfg.janusMint ?? null,
+      wallets: Object.fromEntries(addrs.map(([k, a], i) => [k, { address: a, sol: (bals[i]?.lamports ?? 0) / 1e9 }])),
+      rules: { startAfterHours: RULES.startAfterMs / 3600e3, minSol: Number(RULES.minLamports) / 1e9, maxBuysPerDay: RULES.chunks, janusSplit: { buyback: 40, pot: 35, treasury: 25 } },
+      rewards: { in: s(rewards.in), split: rewards.split.slice(-60).reverse().map((x) => ({ sig: x.sig, t: x.t, buyback: s(x.buyback), pot: s(x.pot), treasury: s(x.treasury) })) },
+      coins: coins.map((c) => {
+        const b = led[c.mint] ?? { in: 0n, spent: 0n, available: 0n, bought: 0n, burned: 0n, events: [] };
+        return { mint: c.mint, symbol: c.symbol, name: c.name, image: c.image ?? null, side: c.side ?? null, launchedAt: c.launchedAt,
+          in: s(b.in), spent: s(b.spent), waiting: s(b.available > 0n ? b.available : 0n), bought: s(b.bought), burned: s(b.burned), supply: s(supplyOf(c)),
+          events: b.events.slice(0, 40).map((e) => ({ kind: e.kind, from: e.from ?? null, sig: e.sig, t: e.t, sol: s(e.sol), tokens: e.tokens != null ? s(e.tokens) : null })) };
+      }),
+    };
+    return books;
+  })().finally(() => { booksRun = null; });
+  return booksRun;
+}
+
+// The hour (UTC) of today's run, from the date and a secret: random-looking, unknown to anyone without the secret.
+export const runHour = (day, secret) => createHash('sha256').update(day + ':' + secret).digest()[0] % 24;
+const keyFrom = (v) => (v ? Keypair.fromSecretKey(Uint8Array.from(JSON.parse(v))) : null);
+const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+// Called by the scheduler every hour; acts only in today's secret hour. Needs CRON_SECRET and BURN_KEY set.
+export async function burnRun({ auth = '', env = process.env, now = Date.now() } = {}) {
+  if (!env.CRON_SECRET || !same(auth, 'Bearer ' + env.CRON_SECRET)) return { status: 401, body: { error: 'Not allowed' } };
+  if (!env.BURN_KEY) return { status: 503, body: { error: 'Not set up', reason: 'NO_BURN_KEY' } };
+  const d = new Date(now), day = d.toISOString().slice(0, 10), hour = runHour(day, env.CRON_SECRET);
+  if (d.getUTCHours() !== hour) return { status: 200, body: { ran: false, why: 'Not this hour' } };
+  const report = await runBot({ conn: connect(env), cfg, keys: { burn: keyFrom(env.BURN_KEY), rewards: keyFrom(env.REWARDS_KEY) }, now, gapMs: [1000, 4000] });
+  books = null;
+  return { status: 200, body: { ran: true, paid: report.paid.length, buys: report.buys.length, burns: report.burns.length, errors: report.errors.map((e) => e.step) } };
+}

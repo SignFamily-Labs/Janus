@@ -812,3 +812,9 @@ table.trades th:nth-child(4),table.trades td:nth-child(4){padding-left:18px}
 .pc-tip{position:absolute;pointer-events:none;background:var(--blue3);color:var(--cream);padding:8px 11px;border-radius:2px;font:var(--fs-12) var(--sans);display:grid;gap:2px;white-space:nowrap;box-shadow:0 6px 18px rgba(15,19,122,.25)}
 .pc-tip b{font:500 var(--fs-16) var(--sans);font-variant-numeric:tabular-nums}
 .pc-tip small{opacity:.8;font:11px var(--mono)}
+/* $JANUS books */
+.books-kv{margin-bottom:8px}
+.books-kv b{font-variant-numeric:tabular-nums}
+.books-h{margin:38px 0 14px}
+table.trades td.wrap{white-space:normal;min-width:220px;color:var(--ink2)}
+table.books-w th:nth-child(4),table.books-w td:nth-child(4){padding-left:4px}

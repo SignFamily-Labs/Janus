@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { prepareUpload, MAX_BODY } from '../src/sol/upload-lib.mjs';
 import { buildMarket, getJson } from '../src/sol/market-lib.mjs';
 import { forwardRpc, originAllowed, upstreamFor, MAX_RPC_BODY } from '../src/sol/rpc-lib.mjs';
-import { scoreNow, chartNow } from '../src/sol/server.mjs';
+import { scoreNow, chartNow, burnsNow } from '../src/sol/server.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'site');
 const API = 'https://api.montramarkets.xyz';
@@ -62,6 +62,7 @@ http.createServer(async (req, res) => {
       catch (e) { res.writeHead(e.code === 'NOT_JANUS' ? 404 : 502, { 'content-type': 'application/json' }).end(JSON.stringify({ error: e.message })); }
       return;
     }
+    if (url.pathname === '/api/sol/burns') { try { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(await burnsNow())); } catch (e) { console.error(e); res.writeHead(502, { 'content-type': 'application/json' }).end('{"error":"Books unavailable"}'); } return; }
     if (url.pathname === '/api/sol/score') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(await scoreNow())); return; }
     if (url.pathname === '/api/sol/market') { const now = Date.now(); if (!market || now - market.at > 60_000) market = { at: now, body: JSON.stringify(await buildMarket(getJson)) }; res.writeHead(200, { 'content-type': 'application/json' }).end(market.body); return; }
     let p = decodeURIComponent(url.pathname);
