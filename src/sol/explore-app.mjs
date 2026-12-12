@@ -13,7 +13,7 @@ function tile(c) {
     h('div', { class: 'tile-top' }, solAvatar(c, 48), h('div', { class: 'nm' }, h('b', { text: c.symbol }), h('small', { text: c.name })),
       st.firsts[c.side]?.mint === c.mint ? h('span', { class: 'badge ' + c.side, text: 'Founder' }) : null, h('span', { class: 'pill', text: 'SOL' })),
     h('div', { class: 'tile-fig' }, h('b', { text: fmtSol(c.mcap) }), h('span', { text: c.graduated ? 'Graduated' : fmtPct(c.progress) + ' to graduation' })),
-    h('div', { class: 'tile-meta' }, h('span', { text: fmtSol(c.raised) + ' in the curve' }), c.launchedAt ? h('span', { text: fmt.ago(c.launchedAt) }) : null));
+    h('div', { class: 'tile-meta' }, h('span', { text: fmtSol(c.raised) + (c.pool ? ' in the pool' : ' in the curve') }), c.launchedAt ? h('span', { text: fmt.ago(c.launchedAt) }) : null));
 }
 function empty(side) {
   const bull = side === 'bull';

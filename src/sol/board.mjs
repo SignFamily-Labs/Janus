@@ -2,7 +2,8 @@
 // config lists Janus first at 10%, the burn wallet at 30% and the creator at 60%, locked. One filtered scan
 // finds them; then one batched read each for curves and mints. No indexer yet, so no 24h volume or history.
 import { Connection, PublicKey } from '@solana/web3.js';
-import { OnlinePumpSdk, PUMP_SDK, PUMP_FEE_PROGRAM_ID, bondingCurvePda } from '@pump-fun/pump-sdk';
+import { OnlinePumpSdk, PUMP_SDK, PUMP_FEE_PROGRAM_ID, bondingCurvePda, canonicalPumpPoolPda } from '@pump-fun/pump-sdk';
+import { NATIVE_MINT, TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID, getAssociatedTokenAddressSync } from '@solana/spl-token';
 import { h } from '../../site/js/common.js';
 import { SIDE_LABEL, SHARE_OFFSET, janusCreator, curveStats } from './sol-lib.mjs';
 import { coinInfos } from './chain.mjs';
@@ -54,11 +55,30 @@ async function load() {
     coinInfos(conn, mints),
     Promise.all(list.map((x) => launchedAt(conn, x.cfgPk))),
   ]);
+  const decoded = curves.map((a) => (a ? PUMP_SDK.decodeBondingCurve(a) : null));
+  const pools = await graduatedPools(conn, mints, decoded);
   return list.map((x, i) => {
-    if (!curves[i]) return null;
-    const curve = PUMP_SDK.decodeBondingCurve(curves[i]);
-    return { ...infos[i], ...curveStats(curve, global), creator: x.creator, sharingConfig: x.cfgPk.toBase58(), launchedAt: times[i] || null, order: times[i] || 0 };
+    if (!decoded[i]) return null;
+    const stats = curveStats(decoded[i], global), p = pools[i];
+    // After graduation the curve is empty: price and market cap come from the pool.
+    if (p) Object.assign(stats, { price: p.price, mcap: p.price * stats.supply, raised: p.sol, pool: true });
+    return { ...infos[i], ...stats, creator: x.creator, sharingConfig: x.cfgPk.toBase58(), launchedAt: times[i] || null, order: times[i] || 0 };
   }).filter(Boolean).sort((a, b) => b.order - a.order);
+}
+
+// Pool reserves for the coins whose curve is complete (one batched read). Coins made by create_v2 are Token-2022.
+async function graduatedPools(conn, mints, curves) {
+  const idx = curves.map((c, i) => (c?.complete ? i : -1)).filter((i) => i >= 0);
+  const out = new Array(mints.length).fill(null);
+  if (!idx.length) return out;
+  const keys = idx.flatMap((i) => { const pool = canonicalPumpPoolPda(mints[i]); return [TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID].map((tp) => getAssociatedTokenAddressSync(mints[i], pool, true, tp)).concat(getAssociatedTokenAddressSync(NATIVE_MINT, pool, true, TOKEN_PROGRAM_ID)); });
+  const accs = (await conn.getMultipleParsedAccounts(keys)).value;
+  idx.forEach((i, j) => {
+    const amt = (a) => Number(a?.data?.parsed?.info?.tokenAmount?.amount ?? 0);
+    const base = amt(accs[3 * j]) || amt(accs[3 * j + 1]), sol = amt(accs[3 * j + 2]);
+    if (base && sol) out[i] = { price: (sol / 1e9) / (base / 1e6), sol: sol / 1e9 };
+  });
+  return out;
 }
 
 // The first coin launched on each side stays its founder for good.

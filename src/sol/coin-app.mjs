@@ -223,7 +223,12 @@ function fill(p) {
 }
 
 function feeBps() {
-  const f = computeFeesBps({ global: st.global, feeConfig: st.feeConfig, mintSupply: st.curve.tokenTotalSupply, virtualQuoteReserves: st.curve.virtualQuoteReserves, virtualTokenReserves: st.curve.virtualTokenReserves, creatorFeeBps: st.curve.creatorFeeBps });
+  // The fee tier follows market cap: read it from the pool after graduation (the curve's reserves are then zero),
+  // and from the program's starting reserves while a coin is between the two.
+  const [vq, vt] = st.pool ? [new BN(st.pool.quote.toString()), new BN(st.pool.base.toString())]
+    : !st.curve.virtualTokenReserves.isZero() ? [st.curve.virtualQuoteReserves, st.curve.virtualTokenReserves]
+    : [st.global.initialVirtualSolReserves, st.global.initialVirtualTokenReserves];
+  const f = computeFeesBps({ global: st.global, feeConfig: st.feeConfig, mintSupply: st.curve.tokenTotalSupply, virtualQuoteReserves: vq, virtualTokenReserves: vt, creatorFeeBps: st.curve.creatorFeeBps });
   const p = Number(f.protocolFeeBps.toString()), c = Number(f.creatorFeeBps.toString());
   return { protocol: p, creator: c, total: p + c };
 }

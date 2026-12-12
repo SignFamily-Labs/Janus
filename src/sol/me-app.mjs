@@ -48,9 +48,10 @@ async function render() {
       h('div', { class: 'metric' }, h('b', { text: fmtSol(toClaim) }), h('span', { text: 'Your fees waiting' }))),
     h('h2', { style: 'font-size:var(--fs-40);margin-bottom:20px', text: 'Launched on Janus' }),
     mine.length ? table([['Coin'], ['Side'], ['Market cap', 1], ['To graduation', 1], ['Your fees waiting', 1], ['']], mine.map((c) => {
-      const btn = h('button', { class: 'btn', type: 'button', text: 'Pay out', disabled: c.creatorFee <= 0 ? true : null });
+      // After graduation part of the fees waits inside the pool, where it can't be read ahead: payout stays open.
+      const btn = h('button', { class: 'btn', type: 'button', text: 'Pay out', disabled: c.creatorFee <= 0 && !c.graduated ? true : null });
       btn.addEventListener('click', () => claim(c, btn));
-      return h('tr', {}, coinCell(c), h('td', {}, sideBadge(c.side)), h('td', { class: 'n', text: fmtSol(c.mcap) }), h('td', { class: 'n', text: fmtPct(c.progress) }), h('td', { class: 'n', text: fmtSol(c.creatorFee) }), h('td', { class: 'n' }, btn));
+      return h('tr', {}, coinCell(c), h('td', {}, sideBadge(c.side)), h('td', { class: 'n', text: fmtSol(c.mcap) }), h('td', { class: 'n', text: fmtPct(c.progress) }), h('td', { class: 'n', text: fmtSol(c.creatorFee) + (c.graduated ? ' + pool fees' : '') }), h('td', { class: 'n' }, btn));
     })) : h('div', { class: 'empty' }, h('h3', { text: 'Nothing launched yet' }), h('p', { text: 'Pick a side and launch your first coin.' }), h('a', { class: 'btn primary', href: '/launch', text: 'Launch a coin' })),
     h('h2', { style: 'font-size:var(--fs-40);margin:64px 0 20px', text: 'Holdings' }),
     holdings.length ? table([['Coin'], ['Side'], ['Balance', 1], ['Value', 1]], holdings.map((x) => h('tr', {}, coinCell(x), h('td', {}, sideBadge(x.side)),
@@ -93,7 +94,7 @@ async function claim(c, btn) {
     const sig = await conn.sendRawTransaction(signed.serialize());
     const out = await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
     if (out.value.err) throw new Error('custom program error: ' + JSON.stringify(out.value.err));
-    notice([`Paid out $${c.symbol}'s fees: about ${fmtSol(c.creatorFee)} to you. `, h('a', { href: `${cfg.explorer}/tx/${sig}${cfg.net === 'devnet' ? '?cluster=devnet' : ''}`, target: '_blank', rel: 'noopener noreferrer', text: 'View transaction ↗' })], 'ok');
+    notice([c.graduated ? `Paid out $${c.symbol}'s fees, including the pool's, to all three wallets. ` : `Paid out $${c.symbol}'s fees: about ${fmtSol(c.creatorFee)} to you. `, h('a', { href: `${cfg.explorer}/tx/${sig}${cfg.net === 'devnet' ? '?cluster=devnet' : ''}`, target: '_blank', rel: 'noopener noreferrer', text: 'View transaction ↗' })], 'ok');
     await render();
   } catch (e) {
     console.error(e);
