@@ -52,10 +52,27 @@ async function main() {
   window.addEventListener('janus:solwallet', () => balances().then(paint));
   await solWallet.restore();
   await balances(); paint();
+  setInterval(refreshLive, 15_000);
 }
 
-async function loadPool() {
-  const acc = await st.conn.getAccountInfo(st.curvePk);
+// Every 15 s while visible: fresh curve and price, and a fresh quote for any amount typed in. Keeps the status line.
+async function refreshLive() {
+  if (document.hidden || st.busy) return;
+  try {
+    await loadPool(); paintStats();
+    const amt = parseAmount(el.t.amount.value, inDec());
+    if (amt && !st.quoting) { const q = await quoteNow(amt); if (!st.busy && parseAmount(el.t.amount.value, inDec()) === amt) { st.quote = q; paint(); } }
+  } catch (e) { if (!/429/.test(e.message)) console.warn('refresh failed', e); }
+}
+
+// minSlot: after a trade, read state at least as new as the trade. The RPC is several servers; one a moment
+// behind would otherwise hand back the curve from before the trade, and quotes would use stale prices.
+async function loadPool(minSlot) {
+  let acc;
+  for (let i = 0; ; i++) {
+    try { acc = await st.conn.getAccountInfo(st.curvePk, minSlot ? { commitment: 'confirmed', minContextSlot: minSlot } : 'confirmed'); break; }
+    catch (e) { if (!minSlot || i >= 8 || !/context slot/i.test(e.message)) throw e; await new Promise((r) => setTimeout(r, 500)); }
+  }
   st.curveAcc = acc;
   st.curve = acc ? PUMP_SDK.decodeBondingCurve(acc) : null;
   st.stats = st.curve ? curveStats(st.curve, st.global) : null;
@@ -302,7 +319,7 @@ async function trade() {
     if (res.value.err) throw new Error('custom program error: ' + JSON.stringify(res.value.err));
     setStatus([`${sell ? 'Sold' : 'Bought'}. `, h('a', { href: ex('tx', sig), target: '_blank', rel: 'noopener noreferrer', text: 'View transaction ↗' })], 'ok');
     el.t.amount.value = ''; st.quote = null;
-    await loadPool(); paintStats(); loadHolders();
+    await loadPool(res.context.slot); paintStats(); loadHolders();
   } catch (e) { console.error(e); setStatus(solRefusal(e), 'bad'); }
   st.busy = false;
   await balances(); paint();
