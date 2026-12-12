@@ -182,7 +182,7 @@ function paint() {
   t.out.textContent = q ? formatAmount(q.out, outDec()) : st.quoting ? '…' : '0';
   t.min.textContent = q ? (buy ? 'pay at most ' + sol(q.maxIn) + ' SOL' : 'at least ' + formatAmount(minOut(q.out, st.slip), outDec())) : '';
   const f = feeBps();
-  t.fees.textContent = `Fees included in every quote: ${(f.total / 100).toFixed(2)}% per trade. Of that, the creator fee (${(f.creator / 100).toFixed(2)}%) splits 60% to the creator, 30% to buyback and burn, 10% to Janus; the rest is the protocol fee.`;
+  t.fees.replaceChildren(`Fee ${(f.total / 100).toFixed(2)}% per trade, included in the quote. `, h('a', { href: '/rules#fees', text: 'Where it goes →' }));
   let label = buy ? `Buy ${sym}` : `Sell ${sym}`, off = false;
   if (done) { label = 'Graduated: curve closed'; off = true; }
   else if (!solWallet.account) label = 'Connect wallet';

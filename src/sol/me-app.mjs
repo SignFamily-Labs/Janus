@@ -55,7 +55,7 @@ async function render() {
     holdings.length ? table([['Coin'], ['Side'], ['Balance', 1], ['Value', 1]], holdings.map((x) => h('tr', {}, coinCell(x), h('td', {}, sideBadge(x.side)),
       h('td', { class: 'n', text: x.bal.toLocaleString('en-US', { maximumFractionDigits: 2 }) }), h('td', { class: 'n', text: fmtSol(x.value) }))))
       : h('div', { class: 'empty' }, h('p', { style: 'margin:0', text: 'This wallet holds no Janus coins.' })),
-    h('p', { class: 'note', style: 'margin-top:14px', text: 'Read live from Solana for this address. Values are at the current curve price. Pay out sends each coin’s waiting fees to all three wallets at once: 60% to you, 30% to buyback and burn, 10% to Janus. Janus only asks your wallet to sign when you press it.' }),
+    h('p', { class: 'note', style: 'margin-top:14px', }, 'Read live from Solana. Pay out sends a coin’s waiting fees to you, the buyback and Janus at once. ', h('a', { href: '/rules#fees', text: 'How fees work →' })),
   );
 }
 

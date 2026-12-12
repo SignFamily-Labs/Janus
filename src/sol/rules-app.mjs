@@ -4,6 +4,7 @@ import { computeFeesBps } from '@pump-fun/pump-sdk';
 import { solHeader } from './header.mjs';
 import { solWallet } from './wallet.mjs';
 import { solContext, pumpGlobal } from './board.mjs';
+import { curveStats } from './sol-lib.mjs';
 
 mountChrome('/rules');
 solHeader();
@@ -33,5 +34,10 @@ render();
   const [global, feeConfig] = await Promise.all([pumpGlobal(), sdk.fetchFeeConfig().catch(() => null)]);
   const f = computeFeesBps({ global, feeConfig, mintSupply: global.tokenTotalSupply, virtualQuoteReserves: global.initialVirtualSolReserves, virtualTokenReserves: global.initialVirtualTokenReserves });
   rate = { protocol: Number(f.protocolFeeBps.toString()) / 100, creator: Number(f.creatorFeeBps.toString()) / 100 };
+  const goal = curveStats({ virtualQuoteReserves: global.initialVirtualSolReserves, virtualTokenReserves: global.initialVirtualTokenReserves, realTokenReserves: global.initialRealTokenReserves, tokenTotalSupply: global.tokenTotalSupply }, global).goal;
+  $('#r-proto').textContent = pct(rate.protocol);
+  $('#r-creator').textContent = pct(rate.creator);
+  $('#r-total').textContent = pct(rate.protocol + rate.creator);
+  $('#r-grad').textContent = '≈ ' + (goal < 10 ? goal.toFixed(2) : Math.round(goal)) + ' SOL';
   render();
 })().catch((e) => { console.error(e); $('#out').replaceChildren(h('p', { class: 'note', text: 'Could not load the live fee rates. Reload to try again.' })); });

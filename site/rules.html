@@ -7,29 +7,45 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:ital,wght@0,400;0,500;0,600;1,400;1,500&family=JetBrains+Mono:wght@400;500&display=swap">
-<title>Rules · Janus</title>
+<title>Fees &amp; rules · Janus</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <main id="main" tabindex="-1">
-  <section class="pagehead" data-face="bear"><div class="wrap"><p class="eyebrow">Rules and fees</p><h1>No <em>fine print.</em></h1><p class="lede">What a side means, where every fee goes, how a coin graduates, and the risks, in plain words.</p></div></section>
+  <section class="pagehead" data-face="bear"><div class="wrap"><p class="eyebrow">Fees &amp; rules</p><h1>No <em>fine print.</em></h1><p class="lede">Every fee, who gets it, how a coin graduates, what a side means, and the risks, in plain words. This is the one place Janus explains its fees.</p></div></section>
 
   <section class="section tight"><div class="wrap">
     <div class="two-faces">
-      <div class="facecard bull"><span class="badge bull">▲ Bull</span><h3>Long the future</h3><p>A Bull coin is a team for optimists and builders. It fits a pair with a real stock, but any listed pair is allowed.</p><p class="note">Pairing with a stock token is not owning the stock. The coin’s price is set only by its own trading.</p></div>
+      <div class="facecard bull"><span class="badge bull">▲ Bull</span><h3>Long the future</h3><p>A Bull coin is a team for optimists and builders. It is a game and a rivalry.</p><p class="note">Every coin trades against SOL. Its price is set only by its own trading.</p></div>
       <div class="facecard bear"><span class="badge bear">▼ Bear</span><h3>Fade the crowd</h3><p>A Bear coin is a team for skeptics and contrarians. It is a game and a rivalry.</p><p class="note"><b style="color:var(--ink)">It is not a short, a hedge or an inverse position.</b> Buying a Bear coin goes up only if people buy that coin.</p></div>
     </div>
   </div></section>
 
-  <section class="section tight"><div class="wrap">
-    <div class="section-head"><div><p class="eyebrow">The fee calculator</p><h2>Where every <em>fee</em> goes</h2></div></div>
+  <section class="section tight" id="fees"><div class="wrap">
+    <div class="section-head"><div><p class="eyebrow">Fees</p><h2>Where every <em>fee</em> goes</h2></div></div>
+    <div class="stats4" id="rates">
+      <div><span>Protocol fee</span><b id="r-proto">…</b><small>to the program that runs the curve</small></div>
+      <div><span>Creator fee</span><b id="r-creator">…</b><small>split 60 / 30 / 10, locked</small></div>
+      <div><span>Total per trade</span><b id="r-total">…</b><small>included in every quote</small></div>
+      <div><span>Graduates at</span><b id="r-grad">…</b><small>raised on the curve</small></div>
+    </div>
+    <p class="note" style="margin:14px 0 40px" id="r-note">Live rates for a new coin. Both fees step down as a coin’s market cap grows; the coin page always shows the rate for that coin.</p>
     <div class="calc">
       <div>
         <label class="note" for="amt" style="display:block;margin:0 0 8px">Amount traded, in SOL</label><input id="amt" name="amt" inputmode="decimal" autocomplete="off" value="10" style="max-width:200px">
-        <p class="note" style="margin-top:22px" id="feeline">Every trade pays a protocol fee and a creator fee, both included in the price you see before you sign. The rates step down as a coin’s market cap grows.</p>
-        <p class="note">The protocol fee goes to the program that runs the curve, not to Janus. The creator fee is split on chain by a config written in the launch and locked: 60% to the coin’s creator, 30% to buying back and burning that coin, 10% to Janus.</p>
+        <p class="note" style="margin-top:22px">Type any amount to see who gets what, at a new coin’s rates.</p>
       </div>
       <div class="card" id="out"></div>
+    </div>
+    <div class="prose" style="margin-top:48px">
+      <ul class="plain">
+        <li><b>Every trade pays two fees,</b> both included in the price you see before you sign. Nothing is added afterwards.</li>
+        <li><b>The protocol fee</b> goes to the program that runs the curve. Janus gets none of it.</li>
+        <li><b>The creator fee is split on chain:</b> 60% to the coin’s creator, 30% to buying back and burning that coin, 10% to Janus. The split is written in the launch and locked, so nobody can change it later, Janus included.</li>
+        <li><b>Fees wait in the coin’s vault</b> until someone pays them out. Anyone can, from My coins, and one payout sends all three shares at once.</li>
+        <li><b>The 30% buyback share</b> is spent by Janus buying that coin and burning it. It is only as large as trading makes it.</li>
+        <li><b>Launching is free</b> apart from Solana’s network fee and the rent for the coin’s accounts: under 0.01 SOL in all.</li>
+      </ul>
     </div>
   </div></section>
 
@@ -54,6 +70,6 @@
     </ul>
   </div></div></section>
 </main>
-<script type="module" src="app/rules.js?v=3"></script>
+<script type="module" src="app/rules.js?v=4"></script>
 </body>
 </html>

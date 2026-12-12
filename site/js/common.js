@@ -200,7 +200,7 @@ export function mountChrome(active) {
   document.body.append(h('footer', {}, h('div', { class: 'wrap' },
     h('div', { class: 'foot-top' },
       h('a', { class: 'brand', href: '/', 'aria-label': 'Janus home' }, markSVG(), 'JANUS'),
-      h('nav', { 'aria-label': 'Footer' }, [...nav, ['/rules', 'Rules']].map(([href, label]) => h('a', { href, text: label }))),
+      h('nav', { 'aria-label': 'Footer' }, [...nav, ['/rules', 'Fees & rules']].map(([href, label]) => h('a', { href, text: label }))),
       h('a', { class: 'foot-x', href: 'https://x.com/JanusMarketsHQ', target: '_blank', rel: 'noopener' },
         h('span', { text: 'Follow Janus on X' }), h('b', { text: '@JanusMarketsHQ ↗' }))),
     h('div', { class: 'foot-base' },
