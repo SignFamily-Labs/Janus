@@ -85,6 +85,8 @@ import { RULES } from './burn-lib.mjs';
 import { potNow, runPot } from './pot-bot.mjs';
 import { holdersNow, runHolders } from './holders-bot.mjs';
 import { treasuryNow, runTreasury } from './treasury-bot.mjs';
+import { bearNow, runBear } from './bear-bot.mjs';
+import { BEAR_RULES } from './bear-lib.mjs';
 import { POT_RULES, weekOf, lastWeek, pickChampion } from './pot-lib.mjs';
 import { coinTrades } from './score-lib.mjs';
 
@@ -109,8 +111,8 @@ export async function burnsNow(env = process.env) {
   if (books && Date.now() - books.at < BOOKS_MS) return books;
   booksRun ??= (async () => {
     const conn = connect(env), coins = await loadBotCoins(conn, cfg, await pumpGlobal(conn)); // $JANUS too, once locked
-    const [{ coins: led, rewards, runs }, pot, now, hold, tre] = await Promise.all([ledgerNow({ conn, cfg, coins }), potNow({ conn, cfg }), standingNow(conn, coins).catch(() => null),
-      holdersNow({ conn, cfg, coins }), treasuryNow({ conn, cfg, coins })]);
+    const [{ coins: led, rewards, runs }, pot, now, hold, tre, bear] = await Promise.all([ledgerNow({ conn, cfg, coins }), potNow({ conn, cfg }), standingNow(conn, coins).catch(() => null),
+      holdersNow({ conn, cfg, coins }), treasuryNow({ conn, cfg, coins }), bearNow({ conn, cfg, coins }).catch(() => null)]);
     const sym = Object.fromEntries(coins.map((c) => [c.mint, c.symbol]));
     const w = walletsOf(cfg), addrs = Object.entries({ ...w, janus: cfg.janus, holders: cfg.holders ?? null, sideTreasury: cfg.sideTreasury ?? null }).filter(([, a]) => a);
     const bals = await conn.getMultipleAccountsInfo(addrs.map(([, a]) => new PublicKey(a)));
@@ -136,7 +138,9 @@ export async function burnsNow(env = process.env) {
         return { mint: c.mint, symbol: c.symbol, pair: c.pair ?? 'SOL', decimals: c.decimals ?? 9, holderPct: c.holderBps / 100, in: s(b.in + b.swappedIn), paid: s(b.paid), payouts: b.payouts, recipients: b.recipients, waiting: s(b.available > 0n ? b.available : 0n), stockWaiting: s(b.stockWaiting),
           events: (b.events ?? []).slice(0, 40).map((e) => ({ kind: e.kind, sig: e.sig, t: e.t, sol: s(e.sol ?? 0n), stock: e.stock != null ? s(e.stock) : null, wallets: e.wallets ?? null })) };
       }),
-      treasuries: coins.filter((c) => c.treasury).map((c) => {
+      // Bear Side Treasuries: one SOL short shared by every Bear treasury coin, in units (micro-USD).
+      bear: bearBooks(coins, bear),
+      treasuries: coins.filter((c) => c.treasury && c.side !== 'bear').map((c) => {
         const b = tre.coins[c.mint] ?? { in: 0n, held: 0n, booked: 0n, costMicroUsd: 0n, spent: 0n, bought: 0n, burned: 0n };
         return { mint: c.mint, symbol: c.symbol, pair: c.pair, decimals: c.decimals, rate: c.rate ?? null, in: s(b.in), held: s(b.held), booked: s(b.booked), costMicroUsd: s(b.costMicroUsd), spent: s(b.spent), burned: s(b.burned),
           events: (b.events ?? []).slice(0, 40).map((e) => ({ kind: e.kind, sig: e.sig, t: e.t, stock: e.stock != null ? s(e.stock) : null, tokens: e.tokens != null ? s(e.tokens) : null, priceMicroUsd: e.priceMicroUsd != null ? s(e.priceMicroUsd) : null })) };
@@ -157,6 +161,22 @@ export async function burnsNow(env = process.env) {
   return booksRun;
 }
 
+function bearBooks(coins, bear) {
+  const sh = bear?.short ?? null, total = bear?.units ?? 0n;
+  return {
+    rules: { gainPct: BEAR_RULES.gainPct, minGainUsd: Number(BEAR_RULES.minGainMicroUsd) / 1e6, stopPct: BEAR_RULES.stopPct, leverage: 1 },
+    short: sh ? { size: s(sh.short.size), value: s(sh.short.value), entry: sh.pos?.sizeUsd ? s(sh.pos.price) : null, solPrice: s(sh.solPrice), borrow: s(sh.short.borrow),
+      idle: s(sh.idle), pending: s(sh.pending), nav: s(sh.nav), stop: sh.stop?.triggerPrice != null ? s(sh.stop.triggerPrice) : null } : null,
+    units: s(total), stops: (bear?.stops ?? []).slice(0, 20).map((x) => ({ t: x.t, sig: x.sig, usd: s(x.usd) })),
+    coins: coins.filter((c) => c.treasury && c.side === 'bear').map((c) => {
+      const b = bear?.coins?.[c.mint] ?? { in: 0n, funded: 0n, costMicroUsd: 0n, units: 0n, takenMicroUsd: 0n, bought: 0n, burned: 0n, events: [] };
+      const value = sh && total > 0n ? (b.units * sh.nav) / total : 0n;
+      return { mint: c.mint, symbol: c.symbol, pair: c.pair, decimals: c.decimals, in: s(b.in), funded: s(b.funded), cost: s(b.costMicroUsd), units: s(b.units), value: s(value), taken: s(b.takenMicroUsd), bought: s(b.bought), burned: s(b.burned),
+        events: (b.events ?? []).slice(0, 40).map((e) => ({ kind: e.kind, sig: e.sig, t: e.t, pair: e.pair != null ? s(e.pair) : null, usd: e.usd != null ? s(e.usd) : null, tokens: e.tokens != null ? s(e.tokens) : null })) };
+    }),
+  };
+}
+
 // ---- launch check: one coin's setup, schedule and bot activity, for the check page (30 s fresh). Any mint may be
 // asked about (the answer says why it is not on Janus), so it costs one batched read plus the shared books.
 const CHECK_MS = 30_000, checks = new Map();
@@ -175,7 +195,7 @@ export async function checkNow(mintStr, env = process.env) {
   const out = {
     at: Date.now(), net: cfg.net, mint: mintStr, janusToken: !!cfg.janusMint && mintStr === cfg.janusMint, bot: b.bot, rules: b.rules, runs: b.runs,
     curve: curve ? { complete: !!curve.complete, pair: pairOf(curve.quoteMint)?.key ?? null, creatorFeeWaiting: String(curve.creatorFee ?? 0) } : null,
-    split, coin: pick(b.coins), holders: pick(b.holders), treasury: pick(b.treasuries),
+    split, coin: pick(b.coins), holders: pick(b.holders), treasury: pick(b.treasuries), bear: pick(b.bear?.coins ?? []), bearShort: b.bear?.short ?? null, bearRules: b.bear?.rules ?? null,
     wallets: Object.fromEntries(Object.entries(b.wallets).map(([k, w]) => [k, w.address])),
   };
   checks.set(mintStr, out);
@@ -232,15 +252,35 @@ async function stageTwo(env, now) {
   return { holders, treasury };
 }
 
+// Stage three, two hours after the secret hour: Bear Side Treasuries (swaps and the SOL short; the keeper fills
+// orders in seconds, so this gets a run of its own). No error text.
+async function stageThree(env, now) {
+  const conn = connect(env), started = Date.now();
+  let bear = null;
+  if (env.TREASURY_KEY && cfg.sideTreasury) {
+    try {
+      const r = await runBear({ conn, cfg, key: keyFrom(env.TREASURY_KEY), coins: await loadJanusCoins(conn, cfg, await pumpGlobal(conn)), started });
+      bear = { coins: r.coins, funds: r.funds.length, takes: r.takes.length, burns: r.burns.length, shorts: r.shorts.length, stop: !!r.stop, errors: r.errors.map((e) => e.step) };
+    } catch { bear = { errors: ['bear'] }; }
+  }
+  if (bear && (bear.coins || bear.errors.length)) // a receipt only once there are Bear treasury coins
+    await receipt(conn, env, 3, new Date(now - 72e5).toISOString().slice(0, 10), { funds: bear.funds ?? 0, takes: bear.takes ?? 0, burns: bear.burns ?? 0, shorts: bear.shorts ?? 0, errors: bear.errors.length });
+  books = null;
+  return { bear };
+}
+
 // Called by the scheduler every hour; acts only in today's secret hour. Needs CRON_SECRET and BURN_KEY set.
 export async function burnRun({ auth = '', env = process.env, now = Date.now() } = {}) {
   if (!env.CRON_SECRET || !same(auth, 'Bearer ' + env.CRON_SECRET)) return { status: 401, body: { error: 'Not allowed' } };
   if (!env.BURN_KEY) return { status: 503, body: { error: 'Not set up', reason: 'NO_BURN_KEY' } };
   const d = new Date(now), day = d.toISOString().slice(0, 10), hour = runHour(day, env.CRON_SECRET);
   // Two stages, to stay inside the function's time limit: buybacks and the pot in the day's secret hour, then holder
-  // rewards and Side Treasuries the hour after (once the payouts have filled their wallets).
+  // rewards and Bull Side Treasuries the hour after (once the payouts have filled their wallets), then Bear Side
+  // Treasuries the hour after that.
   const prev = new Date(now - 36e5), second = prev.getUTCHours() === runHour(prev.toISOString().slice(0, 10), env.CRON_SECRET);
   if (second) return { status: 200, body: { ran: true, stage: 2, ...(await stageTwo(env, now)) } };
+  const prev2 = new Date(now - 72e5), third = prev2.getUTCHours() === runHour(prev2.toISOString().slice(0, 10), env.CRON_SECRET);
+  if (third) return { status: 200, body: { ran: true, stage: 3, ...(await stageThree(env, now)) } };
   if (d.getUTCHours() !== hour) return { status: 200, body: { ran: false, why: 'Not this hour' } };
   const conn = connect(env);
   const report = await runBot({ conn, cfg, keys: { burn: keyFrom(env.BURN_KEY), rewards: keyFrom(env.REWARDS_KEY) }, now, gapMs: [1000, 4000] });

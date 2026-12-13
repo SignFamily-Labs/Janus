@@ -24,7 +24,7 @@
       <div class="lstep"><h3><i>i</i> Choose your side</h3>
         <div class="sides">
           <button type="button" class="sidecard bull" id="side-bull" aria-pressed="false"><span class="badge bull">▲ Bull</span><b>Long the future</b><span>Optimists and builders. Long whatever they believe in.</span><span class="face" data-face="bull"></span></button>
-          <button type="button" class="sidecard bear" id="side-bear" aria-pressed="false"><span class="badge bear">▼ Bear</span><b>Fade the crowd</b><span>Skeptics and contrarians. A team, not a short, until Side Treasuries arrive.</span><span class="face" data-face="bear"></span></button>
+          <button type="button" class="sidecard bear" id="side-bear" aria-pressed="false"><span class="badge bear">▼ Bear</span><b>Fade the crowd</b><span>Skeptics and contrarians. Its Side Treasury can short SOL.</span><span class="face" data-face="bear"></span></button>
         </div>
       </div>
       <div class="lstep"><h3><i>ii</i> The coin</h3>
@@ -54,7 +54,7 @@
         <div class="legend" id="splitlegend"><div><span class="sw" style="background:#0f137a"></span>Janus<b>10%</b></div><div><span class="sw" style="background:#4f54e6"></span>You, the creator<b>60%</b></div><div><span class="sw" style="background:#aeb0ee"></span>Buyback and burn of your coin<b>30%</b></div></div>
         <p class="note" style="margin-top:14px">Shares of your coin’s creator fee, locked on chain at launch. <a href="/rules#fees">How fees work →</a></p>
         <div id="holdersopt" hidden style="margin-top:18px"><div class="note" style="margin-bottom:10px">Share with holders <span class="muted">optional · part of your share, paid to your coin’s holders daily</span></div><div class="chips" id="holderchips" role="group" aria-label="Share with holders"></div></div>
-        <div id="treasuryopt" hidden style="margin-top:18px"><label class="note" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="treasury" style="margin-top:3px;width:auto;flex:none;padding:0"><span><b>Side Treasury</b> · the 30% builds a treasury of the stock instead of buying back daily. When the stock gains, the gain buys back and burns your coin. <span id="treasurynote" class="muted"></span></span></label></div>
+        <div id="treasuryopt" hidden style="margin-top:18px"><label class="note" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="treasury" style="margin-top:3px;width:auto;flex:none;padding:0"><span><b>Side Treasury</b> · <span id="treasurywhat">the 30% builds a treasury of the stock instead of buying back daily. When the stock gains, the gain buys back and burns your coin.</span> <span id="treasurynote" class="muted"></span></span></label></div>
         <label for="feeto" id="feetolabel" style="display:block;margin:18px 0 8px">Send your 60% to another wallet <span class="muted">optional · a Solana address</span></label>
         <input id="feeto" name="feeto" autocomplete="off" spellcheck="false" placeholder="Leave empty to receive it yourself" aria-describedby="feetonote">
         <p class="note" id="feetonote" style="margin-top:8px">Locked at launch like the rest of the split. That wallet sees the coin under My coins and can pay out its fees.</p>
@@ -78,6 +78,6 @@
     </aside>
   </div>
 </main>
-<script type="module" src="app/launch.js?v=14"></script>
+<script type="module" src="app/launch.js?v=15"></script>
 </body>
 </html>

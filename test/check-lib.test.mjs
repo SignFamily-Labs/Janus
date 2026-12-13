@@ -97,3 +97,20 @@ test('check: $JANUS is judged by its locked route to the rewards wallet', () => 
   const no = checkList(token(false), NOW);
   assert.equal(no.at(-1).id, 'split'); assert.equal(no.at(-1).state, 'bad');
 });
+
+test('check: a Bear treasury coin shows its part of the SOL short, its stop, and its fund and take days', () => {
+  const coin = { ...base().coin, side: 'bear' };
+  const bear = { mint: 'M', symbol: 'TEST', pair: 'SOL', decimals: 9, in: '2000000000', funded: '2000000000', cost: '300000000', units: '300000000', value: '345000000', taken: '0', bought: '0', burned: '0',
+    events: [{ kind: 'take', t: NOW - H, sig: 's2', usd: '20000000' }, { kind: 'fund', t: NOW - 3 * H, sig: 's1', pair: '2000000000', usd: '300000000' }] };
+  const d = base({ coin, bear, bearShort: { stop: '81000000' }, bearRules: { gainPct: 10 }, holders: null,
+    split: { locked: true, janus: true, shares: [{ role: 'janus', bps: 1000 }, { role: 'sideTreasury', bps: 3000 }, { role: 'creator', bps: 6000 }] } });
+  const c = byId(checkList(d, NOW));
+  assert.equal(c.treasury.state, 'ok'); assert.equal(c.treasury.title, 'Bear Side Treasury worth $345 (cost $300)');
+  assert.match(c.treasury.detail, /SOL reaches \$81/);
+  assert.equal(c.buyback.state, 'off'); assert.equal(c.fees.state, 'ok'); assert.match(c.fees.detail, /2 SOL into its Side Treasury/);
+  assert.match(c.keys.detail, /Side Treasury/);
+  const texts = dayReport(d).flatMap((x) => x.items.map((i) => i.text));
+  assert.ok(texts.includes('Took $20.00 of gain out of the short'));
+  assert.ok(texts.includes('Swapped 2 SOL to $300.00 for the SOL short'));
+  assert.equal(byId(checkList(base({ coin, bear: { ...bear, units: '0', taken: '0' }, holders: null }), NOW)).treasury.state, 'wait');
+});

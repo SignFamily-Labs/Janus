@@ -13,7 +13,8 @@ const ROLE = { janus: 'Janus', burn: 'Buyback and burn', sideTreasury: 'Side Tre
 export function checkList(d, now = Date.now()) {
   const out = [], add = (id, state, title, detail = '') => out.push({ id, state, title, detail });
   const c = d.coin, unit = c?.pair ?? d.curve?.pair ?? 'SOL', dec = c?.decimals ?? 9;
-  const holderPct = d.holders?.holderPct ?? 0, treasury = !!d.treasury;
+  const holderPct = d.holders?.holderPct ?? 0, bear = !!d.bear, treasury = !!d.treasury || bear;
+  const usd = (m) => '$' + (Number(m ?? 0) / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 });
 
   if (!d.curve) { add('coin', 'bad', 'No coin at this address', 'Check the mint address: there is no bonding curve for it on ' + d.net + '.'); return out; }
   add('coin', d.curve.pair ? 'ok' : 'bad', d.curve.pair ? `Coin is on chain, paired with ${d.curve.pair}` : 'Coin is on chain, but its pair is not one Janus lists',
@@ -52,9 +53,9 @@ export function checkList(d, now = Date.now()) {
   else add('run', now - last.t < 26 * 36e5 ? 'ok' : 'bad', `Daily run: last ${when(last.t)}`, last.counts.errors ? `${last.counts.errors} step${last.counts.errors > 1 ? 's' : ''} failed in that run.` : 'No failed steps.');
 
   // Fees reaching Janus's wallets for this coin.
-  const fees = treasury ? BigInt(d.treasury.in) : BigInt(c.in) + BigInt(d.holders?.in ?? 0); // for $JANUS: its 40% from the rewards split
+  const fees = treasury ? BigInt((bear ? d.bear : d.treasury).in) : BigInt(c.in) + BigInt(d.holders?.in ?? 0); // for $JANUS: its 40% from the rewards split
   add('fees', fees > 0n ? 'ok' : 'wait', fees > 0n ? 'Fees are being paid out' : 'No fees paid out yet',
-    fees > 0n ? (treasury ? `${amountText(d.treasury.in, dec, unit)} into its Side Treasury.` : `${amountText(c.in, dec, unit)} to buyback and burn${holderPct ? `, ${amountText(d.holders.in, 9, 'SOL')} for holders` : ''}.`)
+    fees > 0n ? (treasury ? `${amountText((bear ? d.bear : d.treasury).in, dec, unit)} into its Side Treasury.` : `${amountText(c.in, dec, unit)} to buyback and burn${holderPct ? `, ${amountText(d.holders.in, 9, 'SOL')} for holders` : ''}.`)
       : 'The bot pays out every coin’s fees in its daily run, once trades have earned some.');
 
   // Buybacks (not for a Side Treasury coin: its 30% builds the treasury instead).
@@ -70,9 +71,14 @@ export function checkList(d, now = Date.now()) {
   else if (d.holders.payouts) add('holders', 'ok', `Holders paid ${d.holders.payouts} time${d.holders.payouts > 1 ? 's' : ''}`, `${amountText(d.holders.paid, 9, 'SOL')} to ${d.holders.recipients} wallet payments. Waiting: ${amountText(d.holders.waiting, 9, 'SOL')}.`);
   else add('holders', 'wait', `Holder rewards ${holderPct}% of fees: none paid yet`, `Paid the hour after the daily run, once 0.01 SOL waits. Waiting: ${amountText(d.holders.waiting, 9, 'SOL')}${BigInt(d.holders.stockWaiting ?? 0) > 0n ? ` and ${amountText(d.holders.stockWaiting, dec, unit)} to swap` : ''}.`);
 
-  // Side Treasury.
+  // Side Treasury: a Bear coin's is its part of the shared SOL short.
   if (!treasury) add('treasury', 'off', 'No Side Treasury');
-  else {
+  else if (bear) {
+    const t = d.bear, sh = d.bearShort, stop = sh?.stop ? ` The stop closes the short if SOL reaches ${usd(sh.stop)}.` : '';
+    if (BigInt(t.units) === 0n && BigInt(t.taken) === 0n) add('treasury', 'wait', 'Bear Side Treasury: nothing in the short yet', 'Arrivals are swapped to USDC and added to the SOL short two hours after the daily run.');
+    else add('treasury', 'ok', `Bear Side Treasury worth ${usd(t.value)} (cost ${usd(t.cost)})`,
+      `Its part of the treasury’s SOL short.${stop} ${BigInt(t.burned) > 0n ? `Gains burned ${amountText(t.burned, 6, '$' + c.symbol)}.` : `No gain spent yet: it buys back once its part is worth ${d.bearRules?.gainPct ?? 10}% more than it cost.`}`);
+  } else {
     const t = d.treasury, booked = BigInt(t.booked);
     if (booked === 0n) add('treasury', 'wait', 'Side Treasury: no shares booked yet', 'Each arrival is booked at the stock’s live price the hour after the daily run.');
     else {
@@ -105,11 +111,19 @@ export function dayReport(d) {
     else if (e.kind === 'buyback') add(e.t, `Gain bought back ${amountText(e.tokens, 6, sym)} for ${amountText(e.stock, dec, unit)}`, e.sig);
     else if (e.kind === 'burn') add(e.t, `Side Treasury burned ${amountText(e.tokens, 6, sym)}`, e.sig);
   }
+  const $ = (m) => '$' + (Number(m ?? 0) / 1e6).toFixed(2);
+  for (const e of d.bear?.events ?? []) {
+    if (e.kind === 'in') add(e.t, `Bear Side Treasury in: ${amountText(e.pair, dec, unit)}`, e.sig);
+    else if (e.kind === 'fund') add(e.t, `Swapped ${amountText(e.pair, dec, unit)} to ${$(e.usd)} for the SOL short`, e.sig);
+    else if (e.kind === 'take') add(e.t, `Took ${$(e.usd)} of gain out of the short`, e.sig);
+    else if (e.kind === 'buyback') add(e.t, `Gain bought back ${amountText(e.tokens, 6, sym)}`, e.sig);
+    else if (e.kind === 'burn') add(e.t, `Bear Side Treasury burned ${amountText(e.tokens, 6, sym)}`, e.sig);
+  }
   const since = (c.launchedAt ?? 0) - DAY;
   for (const r of d.runs ?? []) {
     if (r.t < since) continue;
     const n = r.counts ?? {}, did = Object.entries(n).filter(([k, v]) => k !== 'errors' && v).map(([k, v]) => `${k} ${v}`).join(', ');
-    add(r.t, `Daily run${r.stage === 2 ? ', holders and treasuries' : ''}: ${did || 'nothing to do'}${n.errors ? ` · ${n.errors} failed` : ''} (all coins)`, r.sig);
+    add(r.t, `Daily run${r.stage === 2 ? ', holders and Bull treasuries' : r.stage === 3 ? ', Bear treasuries' : ''}: ${did || 'nothing to do'}${n.errors ? ` · ${n.errors} failed` : ''} (all coins)`, r.sig);
   }
   const days = new Map();
   for (const it of items.sort((a, b) => b.t - a.t)) {

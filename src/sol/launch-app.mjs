@@ -112,11 +112,13 @@ function readSocials() {
 
 // The split this launch will lock: the creator's share after any holder share, and where the 30% goes.
 const creatorBps = () => DEFAULT_SPLIT.creator - holderBpsOf(st.holderPct ?? 0);
-const treasuryOn = () => !!st.cfg?.sideTreasury && st.side === 'bull' && pairNow().stock && $('treasury').checked;
+// Bull: a stock-paired coin's treasury holds the stock. Bear: any coin's treasury shorts SOL.
+const treasuryFits = () => st.side === 'bear' || (st.side === 'bull' && !!pairNow().stock);
+const treasuryOn = () => !!st.cfg?.sideTreasury && treasuryFits() && $('treasury').checked;
 function paintSplit() {
   const hp = st.holderPct ?? 0, hb = holderBpsOf(hp) / 100, cb = creatorBps() / 100, tr = treasuryOn();
   const parts = [['Janus', 10, '#0f137a'], ['You, the creator', cb, '#4f54e6'], ...(hb ? [['Your coin’s holders, daily', hb, '#8a8ef0']] : []),
-    [tr ? 'Side Treasury of ' + pairNow().symbol : 'Buyback and burn of your coin', 30, '#aeb0ee']];
+    [tr ? (st.side === 'bear' ? 'Side Treasury: SOL short' : 'Side Treasury of ' + pairNow().symbol) : 'Buyback and burn of your coin', 30, '#aeb0ee']];
   $('splitbar').replaceChildren(...parts.map(([, n, c]) => h('i', { style: `flex:${n};background:${c}` })));
   $('splitlegend').replaceChildren(...parts.map(([t, n, c]) => h('div', {}, h('span', { class: 'sw', style: 'background:' + c }), t, h('b', { text: +n.toFixed(1) + '%' }))));
   $('holdersopt').hidden = !st.cfg?.holders;
@@ -125,10 +127,13 @@ function paintSplit() {
   const canTreasury = !!st.cfg?.sideTreasury;
   $('treasuryopt').hidden = !canTreasury;
   if (canTreasury) {
-    const ok = st.side === 'bull' && pairNow().stock;
+    const ok = treasuryFits();
     $('treasury').disabled = !ok;
     if (!ok) $('treasury').checked = false;
-    $('treasurynote').textContent = ok ? '' : st.side === 'bear' ? 'Bear treasuries come later.' : 'Pair your coin with a stock to switch it on.';
+    $('treasurywhat').textContent = st.side === 'bear'
+      ? 'the 30% goes into a SOL short (1x, with a stop) instead of buying back daily. When SOL falls, the gain buys back and burns your coin.'
+      : 'the 30% builds a treasury of the stock instead of buying back daily. When the stock gains, the gain buys back and burns your coin.';
+    $('treasurynote').textContent = ok ? '' : 'Pair your coin with a stock to switch it on.';
   }
   $('feetolabel').firstChild.textContent = `Send your ${+cb.toFixed(1)}% to another wallet `;
   if (st.creatorFeeBps != null) $('pv-share').textContent = '≈ ' + +((st.creatorFeeBps / 100) * creatorBps() / 10000).toFixed(3) + '% of volume';

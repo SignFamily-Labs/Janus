@@ -86,8 +86,11 @@ test('burn run refuses without the secret, and waits for its hour', async () => 
   assert.equal((await burnRun({ auth: '', env: {} })).status, 401);
   assert.equal((await burnRun({ auth: 'Bearer y', env: { CRON_SECRET: 'y' } })).body.reason, 'NO_BURN_KEY');
   const h = runHour('2026-12-12', 'y'), at = (k) => Date.UTC(2026, 11, 12) + ((h + k) % 24) * 36e5;
-  // two hours after the secret hour: nothing runs
-  assert.equal((await burnRun({ auth: 'Bearer y', env: { CRON_SECRET: 'y', BURN_KEY: '[1]' }, now: at(2) })).body.ran, false);
+  // three hours after the secret hour: nothing runs
+  assert.equal((await burnRun({ auth: 'Bearer y', env: { CRON_SECRET: 'y', BURN_KEY: '[1]' }, now: at(3) })).body.ran, false);
+  // two hours after: stage three (Bear Side Treasuries), which does nothing without the treasury key
+  const three = (await burnRun({ auth: 'Bearer y', env: { CRON_SECRET: 'y', BURN_KEY: '[1]' }, now: at(2) })).body;
+  assert.equal(three.stage, 3); assert.equal(three.bear, null);
   // the hour after: stage two (holder rewards, Side Treasuries), which does nothing without their keys
   const two = (await burnRun({ auth: 'Bearer y', env: { CRON_SECRET: 'y', BURN_KEY: '[1]' }, now: at(1) })).body;
   assert.equal(two.stage, 2); assert.equal(two.holders, null); assert.equal(two.treasury, null);

@@ -66,8 +66,8 @@ export function readLedger(txs, { mints, wallets, janusMint = null, stocks = {} 
     const sig = tx.transaction.signatures[0]; if (seen.has(sig)) continue; seen.add(sig);
     const t = (tx.blockTime ?? 0) * 1000, logs = (tx.meta.logMessages ?? []).join('\n'), keys = keysOf(tx), memos = memosOf(tx);
     // The daily run's receipt (burn-bot runReceipt): proof the bot ran, even on a day with nothing to do.
-    const run = memos.map((m) => /^janus:run(2?) (\d{4}-\d\d-\d\d)((?: \w+=\d+)*)$/.exec(m)).find(Boolean);
-    if (run) { runs.push({ stage: run[1] ? 2 : 1, day: run[2], t, sig, counts: Object.fromEntries(run[3].trim().split(' ').filter(Boolean).map((x) => { const [k, v] = x.split('='); return [k, Number(v)]; })) }); continue; }
+    const run = memos.map((m) => /^janus:run([23]?) (\d{4}-\d\d-\d\d)((?: \w+=\d+)*)$/.exec(m)).find(Boolean);
+    if (run) { runs.push({ stage: run[1] ? Number(run[1]) : 1, day: run[2], t, sig, counts: Object.fromEntries(run[3].trim().split(' ').filter(Boolean).map((x) => { const [k, v] = x.split('='); return [k, Number(v)]; })) }); continue; }
     const tag = memos.map((m) => /^janus:(buyback|burn|split) ?(\S*)/.exec(m)).find(Boolean);
     const teamBurn = janusMint && wallets.team ? burnsIn(tx, janusMint, wallets.team) : 0n;
     if (teamBurn > 0n) {

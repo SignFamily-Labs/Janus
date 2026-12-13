@@ -136,7 +136,7 @@ async function books() {
     h('li', {}, h('b', { text: 'Launch rebates. ' }), `Hold at least ${(R.holdMin ?? 100000).toLocaleString('en-US')} ${jsym} when the week is paid, and launch a coin that others trade at least ${R.rebateMinVolumeSol ?? 0.5} SOL of that week: the pot sends you ${R.rebateSol ?? 0.01} SOL back, your launch cost. Up to ${R.rebatesPerWallet ?? 3} coins a week; rebates take at most ${R.rebateMaxPct ?? 25}% of the week’s share, first launched first paid. They start once ${jsym} is live.`));
 
   // Holder rewards and Side Treasuries, per coin.
-  const HL = b.holders ?? [], TR = b.treasuries ?? [];
+  const HL = b.holders ?? [], TR = b.treasuries ?? [], BR = b.bear?.coins ?? [], SH = b.bear?.short ?? null;
   const holderTable = HL.length
     ? h('div', { class: 'tscroll' }, h('table', { class: 'trades' },
       h('thead', {}, h('tr', {}, ...['Coin', 'Share', 'In', 'Paid out', 'Payouts', 'Waiting'].map((x, i) => h('th', { class: i ? 'n' : '', text: x })))),
@@ -153,6 +153,19 @@ async function books() {
         h('td', { class: 'n', text: BigInt(c.burned) > 0n ? tok(c.burned) : '' }))))))
     : h('p', { class: 'note', text: 'No Side Treasury coins yet. A Bull coin paired with a stock can switch one on at launch.' });
 
+  // Bear Side Treasuries: the shared SOL short, then each coin's part of it.
+  const px = (m) => (m == null ? '' : '$' + (Number(m) / 1e6).toFixed(2));
+  const shortLine = SH && BigInt(SH.nav) > 0n
+    ? h('p', { class: 'note', text: `The SOL short: ${BigInt(SH.size) > 0n ? `${usd(SH.size)} short from ${px(SH.entry)} average entry, SOL now ${px(SH.solPrice)}` : 'closed'}. Treasury worth ${usd(SH.nav)}${BigInt(SH.idle) > 0n ? `, ${usd(SH.idle)} of it in USDC` : ''}.${SH.stop ? ` Standing stop at ${px(SH.stop)}.` : ''}${(b.bear?.stops ?? []).length ? ` Stopped out ${b.bear.stops.length} time${b.bear.stops.length > 1 ? 's' : ''}, last ${fmt.ago(b.bear.stops[0].t)}.` : ''}` })
+    : '';
+  const bearTable = BR.length
+    ? h('div', { class: 'tscroll' }, h('table', { class: 'trades' },
+      h('thead', {}, h('tr', {}, ...['Coin', 'Fees in', 'Cost', 'Worth now', 'Gains taken', 'Burned'].map((x, i) => h('th', { class: i ? 'n' : '', text: x })))),
+      h('tbody', {}, ...BR.map((c) => h('tr', {}, h('td', {}, coinLink(c.mint, c.symbol)), h('td', { class: 'n', text: BigInt(c.in) > 0n ? inPair(c, c.in) : '' }),
+        h('td', { class: 'n', text: BigInt(c.cost) > 0n ? usd(c.cost) : '' }), h('td', { class: 'n', text: BigInt(c.units) > 0n ? usd(c.value) : '' }),
+        h('td', { class: 'n', text: BigInt(c.taken) > 0n ? usd(c.taken) : '' }), h('td', { class: 'n', text: BigInt(c.burned) > 0n ? tok(c.burned) : '' }))))))
+    : h('p', { class: 'note', text: 'No Bear Side Treasury coins yet. Any Bear coin can switch one on at launch.' });
+
   body.replaceChildren(totals,
     h('h3', { class: 'books-h', text: 'Wallets' }), wallets,
     h('h3', { class: 'books-h', text: 'Latest activity' }), activity,
@@ -162,8 +175,10 @@ async function books() {
     h('h3', { class: 'books-h', text: 'The pot’s rules' }), potRules,
     ...(b.wallets.holders || HL.length ? [h('h3', { class: 'books-h', text: 'Holder rewards' }), holderTable,
       h('p', { class: 'note', text: 'A coin’s creator can give holders 10, 20 or 30% of their share at launch, locked like the rest of the split. Daily, at the run’s secret hour, each coin’s part is paid in SOL to the wallets holding it, pro rata to what they hold then. The creator, the coin’s curve and pool, and Janus’s wallets are left out. Parts under 0.001 SOL wait for a later day. A stock-paired coin’s part is swapped to SOL first.' })] : []),
-    ...(b.wallets.sideTreasury || TR.length ? [h('h3', { class: 'books-h', text: 'Side Treasuries' }), treasuryTable,
+    ...(b.wallets.sideTreasury || TR.length ? [h('h3', { class: 'books-h', text: 'Bull Side Treasuries' }), treasuryTable,
       h('p', { class: 'note', text: 'A Bull coin paired with a stock can send its 30% to a Side Treasury instead of daily buybacks. The treasury keeps the stock, and each day books what arrived at the live USD price, on chain. Once a coin’s shares are worth 10% more than they cost, and the gain is worth at least 0.05 SOL, the gain buys the coin and burns it. The cost stays invested. Tokenized stocks track the real share price but can drift from it, and the treasury can fall in value.' })] : []),
+    ...(b.wallets.sideTreasury || BR.length ? [h('h3', { class: 'books-h', text: 'Bear Side Treasuries' }), shortLine, bearTable,
+      h('p', { class: 'note', text: `A Bear coin can send its 30% to a Side Treasury instead of daily buybacks. Daily, what arrived is swapped to USDC and put into one SOL short on Jupiter Perps, held by the public treasury wallet and shared by every Bear treasury coin in proportion to what each put in. The short is kept at about 1x: never more short than the treasury is worth. A standing stop on chain closes it if SOL rises ${b.bear?.rules?.stopPct ?? 40}% above its average entry; it opens again the next day. Once a coin’s part is worth ${b.bear?.rules?.gainPct ?? 10}% more than it cost, and the gain is worth at least $${b.bear?.rules?.minGainUsd ?? 5}, the gain buys the coin and burns it. The cost stays in the short. Holding a short costs an hourly borrow fee, and when SOL rises the treasury loses value.` })] : []),
     h('h3', { class: 'books-h', text: 'The rules' }), rules,
     h('p', { class: 'note', style: 'margin-top:18px', text: `Read from Solana ${fmt.ago(b.at)}. Refreshes every minute.` }));
 }

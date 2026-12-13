@@ -9,7 +9,9 @@ import { send, memo, stockOf, tableOf, buyIxs, burnAll } from './burn-bot.mjs';
 import { usdPrices } from './pairs.mjs';
 import { OnlinePumpSdk } from './pump.mjs';
 
-const stocksOf = (coins) => Object.fromEntries(coins.filter((c) => c.treasury && stockOf(c)).map((c) => { const s = stockOf(c); return [c.mint, { mint: s.p.mint, decimals: s.p.decimals }]; }));
+// Bull treasury coins only (a Bear coin's treasury is a short: bear-bot).
+const bullOf = (c) => c.treasury && c.side === 'bull' && stockOf(c);
+const stocksOf = (coins) => Object.fromEntries(coins.filter(bullOf).map((c) => { const s = stockOf(c); return [c.mint, { mint: s.p.mint, decimals: s.p.decimals }]; }));
 
 // The treasury wallet's books. coins: Janus coins.
 export async function treasuryNow({ conn, cfg, coins }) {
@@ -24,7 +26,7 @@ export async function runTreasury({ conn, cfg, key, coins, dry = false, rules = 
   if (key.publicKey.toBase58() !== cfg.sideTreasury) throw new Error('The treasury key does not match the treasury wallet in the settings.');
   const report = { booked: [], buys: [], burns: [], plans: [], errors: [] };
   const fail = (step, c, e) => { report.errors.push({ step, mint: c?.mint ?? null, error: String(e?.message ?? e).slice(0, 200) }); log('✗ treasury', step, c?.symbol ?? '', String(e?.message ?? e).slice(0, 160)); };
-  const mine = coins.filter((c) => c.treasury && stockOf(c));
+  const mine = coins.filter(bullOf);
   if (!mine.length) return report;
   const usd = await usdPrices([...new Set(mine.map((c) => stockOf(c).p.mint))]);
   const programOf = async (mint) => (await conn.getAccountInfo(new PublicKey(mint))).owner;
