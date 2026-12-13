@@ -10,7 +10,7 @@ import { tradeEventsFor } from './trade-events.mjs';
 import { chartSeries } from './chart-lib.mjs';
 import { priceChart } from './chart-view.mjs';
 import { parseAmount, formatAmount, minOut } from '../trade-lib.mjs';
-import { SIDE_LABEL, isPubkey, solRefusal, SOL_RESERVE, janusCreator, curveStats, DEFAULT_SPLIT } from './sol-lib.mjs';
+import { SIDE_LABEL, isPubkey, solRefusal, SOL_RESERVE, janusSplit, curveStats } from './sol-lib.mjs';
 import { solContext, pumpGlobal, rpcConnection, sendAndConfirm, signFresh, expiredText, errDetail } from './board.mjs';
 import { coinInfos } from './chain.mjs';
 import { pairOf, SOL_MINT } from './pairs.mjs';
@@ -54,8 +54,9 @@ async function main() {
   st.tokenProgram = mintAcc.owner.equals(TOKEN_2022_PROGRAM_ID) ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;
   await setCurve(curveAcc);
   if (!st.pair) { fail('Not a Janus coin', 'This coin trades against a pair Janus does not list.'); return; }
-  // Only coins whose creator fee split is Janus 10 / burn 30 / creator 60, locked, count as Janus coins.
-  st.creator = cfgAcc ? janusCreator(PUMP_SDK.decodeSharingConfig(cfgAcc), st.cfg) : null;
+  // Only coins with a locked split Janus writes count as Janus coins (sol-lib janusSplit).
+  st.split = cfgAcc ? janusSplit(PUMP_SDK.decodeSharingConfig(cfgAcc), st.cfg) : null;
+  st.creator = st.split?.creator ?? null;
   if (!st.creator) { fail('Not a Janus coin', 'This coin was not launched through Janus.'); return; }
   st.coin = infos[0] ?? (await coinInfos(st.conn, [st.mint]))[0];
   st.dec = 6;
@@ -227,7 +228,9 @@ function paintStats() {
     h('div', { class: 'kv', style: 'margin-top:18px' },
       h('div', {}, h('b', { text: mcap.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ' + st.pair.symbol }), h('span', { text: 'Market cap' })),
       h('div', {}, h('b', { text: (p ? Number(p.quote) / 10 ** st.qdec : x.raised).toLocaleString('en-US', { maximumFractionDigits: 3 }) + ' ' + st.pair.symbol }), h('span', { text: p ? 'In the pool, locked' : 'In the curve' })),
-      h('div', {}, h('b', { text: DEFAULT_SPLIT.creator / 100 + '%' }), h('span', { text: 'Creator share of fees' })),
+      h('div', {}, h('b', { text: st.split.creatorBps / 100 + '%' }), h('span', { text: 'Creator share of fees' })),
+      st.split.holderBps ? h('div', {}, h('b', { text: st.split.holderBps / 100 + '%' }), h('span', { text: 'Fees paid to holders, daily' })) : '',
+      st.split.treasury ? h('div', {}, h('b', { text: '30%' }), h('span', { text: 'Fees into its Side Treasury' })) : '',
       h('div', {}, h('b', { text: stage }), h('span', { text: 'Stage' }))),
     x.graduated
       ? h('p', { class: 'note', style: 'margin-top:20px', text: p ? 'The curve filled and the coin graduated. It now trades in its pool, where the liquidity is locked for good. The creator fee and its split carry on.' : 'The curve filled. The coin is moving to its pool, which usually takes a few moments. Trading reopens there.' })

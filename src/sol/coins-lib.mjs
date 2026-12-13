@@ -1,10 +1,10 @@
 // Every Janus coin on Solana, read straight from chain: no page code, so the site's server functions use it too.
-// Janus coins are the ones whose creator-fee sharing config lists Janus first at 10%, the burn wallet at 30% and the
-// creator at 60%, locked. One filtered scan finds them; then one batched read each for curves, mints and pools.
+// Janus coins are the ones whose creator-fee sharing config lists Janus first at 10%, then the burn (or Side Treasury)
+// wallet at 30%, then the creator, with an optional holders share, locked (sol-lib janusSplit). One filtered scan finds them; then one batched read each for curves, mints and pools.
 import { PublicKey } from '@solana/web3.js';
 import { PUMP_SDK, PUMP_FEE_PROGRAM_ID, bondingCurvePda, canonicalPumpPoolPda, canonicalPumpPoolPdaWithQuote } from './pump.mjs';
 import { TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID, getAssociatedTokenAddressSync } from '@solana/spl-token';
-import { SHARE_OFFSET, janusCreator, curveStats } from './sol-lib.mjs';
+import { SHARE_OFFSET, janusSplit, curveStats } from './sol-lib.mjs';
 import { pairOf, solRates } from './pairs.mjs';
 import { coinInfos } from './chain.mjs';
 
@@ -21,8 +21,8 @@ export async function loadJanusCoins(conn, cfg, global) {
   const list = [];
   for (const { pubkey, account } of accts) {
     let sc; try { sc = PUMP_SDK.decodeSharingConfig(account); } catch { continue; }
-    const creator = janusCreator(sc, cfg);
-    if (creator) list.push({ cfgPk: pubkey, mint: sc.mint, creator });
+    const split = janusSplit(sc, cfg);
+    if (split) list.push({ cfgPk: pubkey, mint: sc.mint, creator: split.creator, split });
   }
   if (!list.length) return [];
   const mints = list.map((x) => x.mint);
@@ -46,7 +46,7 @@ export async function loadJanusCoins(conn, cfg, global) {
     const rate = pair.stock ? rates[pair.mint] ?? null : 1;
     const curveVault = pair.stock ? getAssociatedTokenAddressSync(new PublicKey(pair.mint), bondingCurvePda(x.mint), true, TOKEN_2022_PROGRAM_ID).toBase58() : null;
     return { ...infos[i], ...stats, curveCreatorFee: String(decoded[i].creatorFee ?? 0), pair: pair.key, quoteMint: pair.mint, decimals: pair.decimals, rate, mcapSol: rate == null ? null : stats.mcap * rate, raisedSol: rate == null ? null : stats.raised * rate,
-      curve: bondingCurvePda(x.mint).toBase58(), curveVault, poolPk: p?.pk ?? null, poolSolVault: p?.vault ?? null, creator: x.creator, sharingConfig: x.cfgPk.toBase58(), launchedAt: times[i] || null, order: times[i] || 0 };
+      curve: bondingCurvePda(x.mint).toBase58(), curveVault, poolPk: p?.pk ?? null, poolSolVault: p?.vault ?? null, creator: x.creator, creatorBps: x.split.creatorBps, holderBps: x.split.holderBps, treasury: x.split.treasury, sharingConfig: x.cfgPk.toBase58(), launchedAt: times[i] || null, order: times[i] || 0 };
   }).filter(Boolean).sort((a, b) => b.order - a.order);
 }
 

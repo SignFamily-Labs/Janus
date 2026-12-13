@@ -5,7 +5,7 @@ import { getAssociatedTokenAddressSync } from '@solana/spl-token';
 import { TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID } from '@solana/spl-token';
 import { page } from './page.mjs';
 import { h, $ } from '../../site/js/common.js';
-import { solRefusal, DEFAULT_SPLIT } from './sol-lib.mjs';
+import { solRefusal } from './sol-lib.mjs';
 import { solWallet } from './wallet.mjs';
 import { solConnect, notice } from './header.mjs';
 import { sendAndConfirm, signFresh, solContext, janusCoins, coinHref, solAvatar, sideBadge, fmtSol, fmtPct } from './board.mjs';
@@ -84,7 +84,7 @@ async function withFees(conn, coins) {
     const p = pairs[i], onCurve = Number(c.curveCreatorFee ?? 0);
     const inVault = p.stock ? amt(vaults.value[i]) : Math.max(0, (accs[i]?.lamports ?? 0) - RENT_FLOOR);
     const waiting = (inVault + onCurve + amt(pools.value[i])) / 10 ** p.decimals;
-    return { ...c, feesWaiting: waiting, creatorFee: (waiting * DEFAULT_SPLIT.creator) / 10000 };
+    return { ...c, feesWaiting: waiting, creatorFee: (waiting * (c.creatorBps ?? 6000)) / 10000 };
   });
 }
 

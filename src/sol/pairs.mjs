@@ -52,3 +52,13 @@ export function ratesFrom(json, mints) {
   for (const m of mints) if (m !== SOL_MINT && usd(m) > 0) out[m] = usd(m) / sol;
   return out;
 }
+
+// USD per whole unit of the given mints, live (Jupiter, keyless). Missing prices are left out. The Side Treasury books
+// a stock's cost and reads its gains in USD.
+export async function usdPrices(mints, fetchFn = (...a) => globalThis.fetch(...a)) {
+  const r = await fetchFn(PRICE + mints.join(','));
+  if (!r.ok) throw new Error(r.status + ' reading prices');
+  const j = await r.json(), out = {};
+  for (const m of mints) { const p = Number(j?.[m]?.usdPrice); if (p > 0) out[m] = p; }
+  return out;
+}

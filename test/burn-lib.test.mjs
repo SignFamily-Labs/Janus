@@ -75,8 +75,12 @@ test('burn run refuses without the secret, and waits for its hour', async () => 
   assert.equal((await burnRun({ auth: 'Bearer x', env: { CRON_SECRET: 'y', BURN_KEY: '[1]' } })).status, 401);
   assert.equal((await burnRun({ auth: '', env: {} })).status, 401);
   assert.equal((await burnRun({ auth: 'Bearer y', env: { CRON_SECRET: 'y' } })).body.reason, 'NO_BURN_KEY');
-  const now = Date.UTC(2026, 11, 12, (runHour('2026-12-12', 'y') + 1) % 24);
-  assert.equal((await burnRun({ auth: 'Bearer y', env: { CRON_SECRET: 'y', BURN_KEY: '[1]' }, now })).body.ran, false);
+  const h = runHour('2026-12-12', 'y'), at = (k) => Date.UTC(2026, 11, 12) + ((h + k) % 24) * 36e5;
+  // two hours after the secret hour: nothing runs
+  assert.equal((await burnRun({ auth: 'Bearer y', env: { CRON_SECRET: 'y', BURN_KEY: '[1]' }, now: at(2) })).body.ran, false);
+  // the hour after: stage two (holder rewards, Side Treasuries), which does nothing without their keys
+  const two = (await burnRun({ auth: 'Bearer y', env: { CRON_SECRET: 'y', BURN_KEY: '[1]' }, now: at(1) })).body;
+  assert.equal(two.stage, 2); assert.equal(two.holders, null); assert.equal(two.treasury, null);
 });
 
 test('mainnet settings: same keys as devnet, valid addresses, no devnet leftovers; the site runs one of them', async () => {
@@ -104,7 +108,7 @@ test('bot keys: Phantom text or key-file list; status says yes/no only', async (
   assert.equal(keyFrom(''), null);
   assert.throws(() => keyFrom('not a key'), /not readable/);
   const st = botStatus({ CRON_SECRET: 's', BURN_KEY: bs58.encode(k.secretKey) });
-  assert.deepEqual(st, { secret: true, burnKey: 'other-wallet', rewardsKey: 'missing', potKey: 'missing', ready: false }); // a key, but not the burn wallet's
+  assert.deepEqual(st, { secret: true, burnKey: 'other-wallet', rewardsKey: 'missing', potKey: 'missing', holdersKey: 'not used', treasuryKey: 'not used', ready: false }); // a key, but not the burn wallet's
   assert.equal(keyFrom('"' + bs58.encode(k.secretKey) + '"').publicKey.toBase58(), k.publicKey.toBase58());
   assert.equal(botStatus({ BURN_KEY: 'word '.repeat(12) }).burnKey, 'phrase');
   assert.equal(botStatus({ BURN_KEY: 'zzzz' }).burnKey, 'unreadable');

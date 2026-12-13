@@ -13,13 +13,25 @@ export const DEFAULT_SPLIT = { janus: 1000, creator: 6000, holders: 3000 };
 
 // The on-chain shareholder list. Janus goes FIRST, so its address sits at a fixed byte offset in every
 // sharing config and the board can find all Janus coins with one filtered scan.
-export function janusShares({ janus, burn, creator }) {
-  if (![janus, burn, creator].every(isPubkey)) throw new Error('Fee wallets must be Solana addresses');
-  if (new Set([janus, burn, creator]).size !== 3) throw new Error('Creator wallet cannot be a Janus fee wallet');
+// Holder rewards: the creator may give holders this part of their 60% (percent of the creator share). The holders'
+// part goes to the public holders wallet; the bot pays each coin's holders from it.
+export const HOLDER_PCTS = [0, 10, 20, 30];
+export const holderBpsOf = (pct) => (DEFAULT_SPLIT.creator * pct) / 100;
+
+// The locked split for a new coin: Janus 10%, then 30% to the burn wallet (or, for a Side Treasury coin, the treasury
+// wallet), then the creator, then (with holder rewards) the holders wallet.
+export function janusShares({ janus, burn, creator, holders = null, holderPct = 0, treasury = null }) {
+  if (!HOLDER_PCTS.includes(holderPct)) throw new Error('Holder share must be one of ' + HOLDER_PCTS.join(', ') + '%');
+  if (holderPct && !holders) throw new Error('Holder rewards are not set up yet');
+  const second = treasury ?? burn, wallets = [janus, second, creator, ...(holderPct ? [holders] : [])];
+  if (!wallets.every(isPubkey)) throw new Error('Fee wallets must be Solana addresses');
+  if (new Set(wallets).size !== wallets.length) throw new Error('Creator wallet cannot be a Janus fee wallet');
+  const hb = holderBpsOf(holderPct);
   return [
     { address: janus, shareBps: DEFAULT_SPLIT.janus },
-    { address: burn, shareBps: DEFAULT_SPLIT.holders },
-    { address: creator, shareBps: DEFAULT_SPLIT.creator },
+    { address: second, shareBps: DEFAULT_SPLIT.holders },
+    { address: creator, shareBps: DEFAULT_SPLIT.creator - hb },
+    ...(hb ? [{ address: holders, shareBps: hb }] : []),
   ];
 }
 
@@ -27,18 +39,27 @@ export function janusShares({ janus, burn, creator }) {
 // admin(32) at 43, adminRevoked at 75, vec length (u32) at 76, then shareholders (32-byte address + u16 bps).
 export const SHARE_OFFSET = 80;
 
-// A coin counts as a Janus coin only if its split is exactly Janus/burn/creator at 10/30/60 and locked.
-// Returns the creator's address, or null.
-export function janusCreator(cfg, { janus, burn }) {
+// A coin counts as a Janus coin only if its split is locked and is one Janus writes: Janus 10%, then 30% to the burn
+// wallet (or the Side Treasury wallet), then the creator, and, with holder rewards, the holders wallet with one of the
+// allowed parts of the creator's 60%. Returns { creator, creatorBps, holderBps, treasury }, or null.
+export function janusSplit(cfg, { janus, burn, holders = null, sideTreasury = null }) {
   const sh = cfg?.shareholders ?? [];
   const addr = (x) => (typeof x.address === 'string' ? x.address : x.address?.toBase58?.());
-  if (!cfg?.adminRevoked || sh.length !== 3) return null;
-  const [a, b, c] = sh;
+  if (!cfg?.adminRevoked || (sh.length !== 3 && sh.length !== 4)) return null;
+  const [a, b, c, d] = sh;
   if (addr(a) !== janus || a.shareBps !== DEFAULT_SPLIT.janus) return null;
-  if (addr(b) !== burn || b.shareBps !== DEFAULT_SPLIT.holders) return null;
-  if (c.shareBps !== DEFAULT_SPLIT.creator) return null;
-  return addr(c);
+  const treasury = !!sideTreasury && addr(b) === sideTreasury;
+  if ((addr(b) !== burn && !treasury) || b.shareBps !== DEFAULT_SPLIT.holders) return null;
+  let holderBps = 0;
+  if (d) {
+    if (!holders || addr(d) !== holders || !HOLDER_PCTS.slice(1).map(holderBpsOf).includes(d.shareBps)) return null;
+    holderBps = d.shareBps;
+  }
+  if (c.shareBps !== DEFAULT_SPLIT.creator - holderBps) return null;
+  return { creator: addr(c), creatorBps: c.shareBps, holderBps, treasury };
 }
+// The creator's address of a Janus coin, or null.
+export const janusCreator = (cfg, wallets) => janusSplit(cfg, wallets)?.creator ?? null;
 
 // Curve math from a decoded bonding curve and the program's global settings (all integer strings or BN).
 // Coins have 6 decimals. Amounts come out in the coin's pair: SOL (9 decimals) unless decimals says otherwise

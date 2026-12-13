@@ -11,7 +11,7 @@ import { h } from '../../site/js/common.js';
 import { coinFace } from '../../site/js/coin-mark.js';
 import { SOCIAL_ICONS } from '../../site/js/social-icons.js';
 import { cleanSocial } from '../launch-lib.mjs';
-import { buildMetadata, SIDE_LABEL, solRefusal, janusShares, DEFAULT_SPLIT, curveStats, isPubkey } from './sol-lib.mjs';
+import { buildMetadata, SIDE_LABEL, solRefusal, janusShares, DEFAULT_SPLIT, HOLDER_PCTS, holderBpsOf, curveStats, isPubkey } from './sol-lib.mjs';
 import { sideBadge, solContext, pumpGlobal, sendAndConfirm, latestBlockhash, signFresh, expiredText, errDetail } from './board.mjs';
 import { solWallet } from './wallet.mjs';
 import { solConnect } from './header.mjs';
@@ -36,6 +36,7 @@ async function init() {
   renderPairs();
   $('firstbuy').addEventListener('input', refresh);
   $('feeto').addEventListener('input', refresh);
+  $('treasury').addEventListener('change', refresh);
   feeFacts().catch((e) => { console.error(e); $('pv-fee').textContent = 'n/a'; $('pv-share').textContent = '60% of it'; $('pv-grad').textContent = 'When the curve fills'; });
   window.addEventListener('janus:solwallet', refresh);
   await solWallet.restore();
@@ -73,7 +74,8 @@ function pairFacts() {
   const f = computeFeesBps({ global, feeConfig: st.feeConfig, mintSupply: global.tokenTotalSupply, virtualQuoteReserves: v0, virtualTokenReserves: global.initialVirtualTokenReserves, quoteMint: pair.stock ? new PublicKey(pair.mint) : undefined });
   const bps = Number(f.creatorFeeBps.toString());
   $('pv-fee').textContent = +(bps / 100).toFixed(3) + '% of volume';
-  $('pv-share').textContent = '≈ ' + +((bps / 100) * DEFAULT_SPLIT.creator / 10000).toFixed(3) + '% of volume';
+  st.creatorFeeBps = bps;
+  $('pv-share').textContent = '≈ ' + +((bps / 100) * creatorBps() / 10000).toFixed(3) + '% of volume';
   const goal = curveStats({ virtualQuoteReserves: v0, virtualTokenReserves: global.initialVirtualTokenReserves, realTokenReserves: global.initialRealTokenReserves, tokenTotalSupply: global.tokenTotalSupply, initialVirtualQuoteReserves: v0 }, global, pair.decimals).goal;
   $('pv-grad').textContent = '≈ ' + (goal < 10 ? goal.toFixed(2) : Math.round(goal)) + ' ' + pair.symbol + ' raised';
   refresh();
@@ -107,8 +109,33 @@ function readSocials() {
   return { links, bad };
 }
 
+// The split this launch will lock: the creator's share after any holder share, and where the 30% goes.
+const creatorBps = () => DEFAULT_SPLIT.creator - holderBpsOf(st.holderPct ?? 0);
+const treasuryOn = () => !!st.cfg?.sideTreasury && st.side === 'bull' && pairNow().stock && $('treasury').checked;
+function paintSplit() {
+  const hp = st.holderPct ?? 0, hb = holderBpsOf(hp) / 100, cb = creatorBps() / 100, tr = treasuryOn();
+  const parts = [['Janus', 10, '#0f137a'], ['You, the creator', cb, '#4f54e6'], ...(hb ? [['Your coin’s holders, daily', hb, '#8a8ef0']] : []),
+    [tr ? 'Side Treasury of ' + pairNow().symbol : 'Buyback and burn of your coin', 30, '#aeb0ee']];
+  $('splitbar').replaceChildren(...parts.map(([, n, c]) => h('i', { style: `flex:${n};background:${c}` })));
+  $('splitlegend').replaceChildren(...parts.map(([t, n, c]) => h('div', {}, h('span', { class: 'sw', style: 'background:' + c }), t, h('b', { text: +n.toFixed(1) + '%' }))));
+  $('holdersopt').hidden = !st.cfg?.holders;
+  if (st.cfg?.holders) $('holderchips').replaceChildren(...HOLDER_PCTS.map((p) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(p === hp), onclick: () => { st.holderPct = p; refresh(); } },
+    p ? p + '% of yours' : 'None', h('small', { text: p ? holderBpsOf(p) / 100 + '% of fees' : 'keep 60%' }))));
+  const canTreasury = !!st.cfg?.sideTreasury;
+  $('treasuryopt').hidden = !canTreasury;
+  if (canTreasury) {
+    const ok = st.side === 'bull' && pairNow().stock;
+    $('treasury').disabled = !ok;
+    if (!ok) $('treasury').checked = false;
+    $('treasurynote').textContent = ok ? '' : st.side === 'bear' ? 'Bear treasuries come later.' : 'Pair your coin with a stock to switch it on.';
+  }
+  $('feetolabel').firstChild.textContent = `Send your ${+cb.toFixed(1)}% to another wallet `;
+  if (st.creatorFeeBps != null) $('pv-share').textContent = '≈ ' + +((st.creatorFeeBps / 100) * creatorBps() / 10000).toFixed(3) + '% of volume';
+}
+
 let imgUrl = null, imgFor = null;
 function refresh() {
+  paintSplit();
   for (const s of ['bull', 'bear']) $('side-' + s).setAttribute('aria-pressed', String(st.side === s));
   for (const b of $('pairs').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.key === st.pair));
   if (st.image !== imgFor) { if (imgUrl) URL.revokeObjectURL(imgUrl); imgUrl = st.image ? URL.createObjectURL(st.image) : null; imgFor = st.image; }
@@ -131,7 +158,7 @@ function refresh() {
   $('firstbuy').toggleAttribute('aria-invalid', !!fb.err);
   const ft = feeTo();
   $('feeto').toggleAttribute('aria-invalid', !!ft.err);
-  $('feetonote').textContent = ft.err ?? (ft.address ? `Your 60% goes to ${ft.address.slice(0, 4)}…${ft.address.slice(-4)}, locked for good. That wallet sees the coin under My coins and can pay out its fees.` : 'Locked at launch like the rest of the split. That wallet sees the coin under My coins and can pay out its fees.');
+  $('feetonote').textContent = ft.err ?? (ft.address ? `Your ${+(creatorBps() / 100).toFixed(1)}% goes to ${ft.address.slice(0, 4)}…${ft.address.slice(-4)}, locked for good. That wallet sees the coin under My coins and can pay out its fees.` : 'Locked at launch like the rest of the split. That wallet sees the coin under My coins and can pay out its fees.');
   const need = [], at = [];
   const miss = (label, id) => { need.push(label); at.push(id); };
   if (!st.side) miss('pick a side', 'side-bull');
@@ -174,8 +201,10 @@ async function onLaunch() {
     log(`Building the launch. ${solWallet.name} will ask you to approve ${pair.stock && fb.lamports ? 'three' : 'two'} transactions at once…`);
     const mint = Keypair.generate();
     const owner = new PublicKey(solWallet.account);
-    const shares = janusShares({ janus: st.cfg.janus, burn: st.cfg.burn, creator: feeTo().address ?? owner.toBase58() }).map((x) => ({ ...x, address: new PublicKey(x.address) }));
-    // 1) create the coin. 2) lock the creator fee split: Janus 10, burn 30, creator 60. Too big for one transaction.
+    const shares = janusShares({ janus: st.cfg.janus, burn: st.cfg.burn, creator: feeTo().address ?? owner.toBase58(),
+      holders: st.cfg.holders ?? null, holderPct: st.cfg.holders ? st.holderPct ?? 0 : 0, treasury: treasuryOn() ? st.cfg.sideTreasury : null }).map((x) => ({ ...x, address: new PublicKey(x.address) }));
+    // 1) create the coin. 2) lock the creator fee split (Janus 10, burn or treasury 30, creator, holders). Too big for
+    // one transaction.
     // With a first buy, the buy rides in the create transaction, so nobody can buy before the creator. A stock pair's
     // first buy is paid in SOL: a swap into the stock goes first, and the buy spends the least that swap can return.
     const quote = pair.stock ? { quoteMint: new PublicKey(pair.mint), quoteTokenProgram: new PublicKey(pair.program) } : {};
@@ -274,11 +303,14 @@ function lookupTable() {
 // A stock-paired coin locks its split with the fee program's token-pair instruction, which pays out any fees so
 // far in the stock; the fee vault's stock account must exist first (made here, idempotent; the creator pays its
 // rent, about 0.002 SOL). Checked by a mainnet dry-run 2026-12-12.
+// Any trade between the launch and this transaction (newer trades leave the creator fee on the curve) would block the
+// split, so it first sweeps those fees to the creator: harmless when there are none.
 async function splitTx(mint, owner, shares, pair = pairNow()) {
+  const sweep = await PUMP_SDK.sweepCreatorFeeInstruction({ payer: owner, mint, creator: owner, quoteMint: pair.stock ? new PublicKey(pair.mint) : NATIVE_MINT, ...(pair.stock ? { quoteTokenProgram: new PublicKey(pair.program) } : {}) });
   const cfgIx = await PUMP_SDK.createFeeSharingConfig({ creator: owner, mint, pool: null });
-  if (!pair.stock) return new Transaction().add(cfgIx, await PUMP_SDK.updateFeeShares({ authority: owner, mint, currentShareholders: [owner], newShareholders: shares, bondingCurveComplete: false }));
+  if (!pair.stock) return new Transaction().add(sweep, cfgIx, await PUMP_SDK.updateFeeShares({ authority: owner, mint, currentShareholders: [owner], newShareholders: shares, bondingCurveComplete: false }));
   const qm = new PublicKey(pair.mint), qp = new PublicKey(pair.program), vault = creatorVaultPda(feeSharingConfigPda(mint));
-  return new Transaction().add(cfgIx,
+  return new Transaction().add(sweep, cfgIx,
     createAssociatedTokenAccountIdempotentInstruction(owner, getAssociatedTokenAddressSync(qm, vault, true, qp), vault, qm, qp),
     await PUMP_SDK.updateFeeSharesV2({ authority: owner, mint, currentShareholders: [owner], newShareholders: shares, bondingCurveComplete: false, quoteMint: qm, quoteTokenProgram: qp }));
 }
