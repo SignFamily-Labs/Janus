@@ -140,7 +140,7 @@ async function banner(ctx, W, Hh) {
   ctx.shadowBlur = 0;
   ctx.fillText('JANUS', gx + logoS + gapW, 162 * k);
   ctx.shadowBlur = 30 * k; ctx.textAlign = 'center';
-  ctx.font = `500 ${15 * k}px "JetBrains Mono"`; ctx.letterSpacing = `${2.2 * k}px`; ctx.fillText('BULL  OR  BEAR  ·  LIVE ON ELYSIUM', 750 * k, 318 * k);
+  ctx.font = `500 ${15 * k}px "JetBrains Mono"`; ctx.letterSpacing = `${2.2 * k}px`; ctx.fillText('BULL  OR  BEAR  ·  LIVE ON SOLANA', 750 * k, 318 * k);
   ctx.restore();
   // the flat split coin (same as the site logo; engraving turns to mush this small)
   const logo = await new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg(janusCoin(), 400)); });
