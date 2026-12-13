@@ -43,7 +43,7 @@ async function books() {
 
   const W = [
     ['burn', 'Burn wallet', 'Gets 30% of every coin’s creator fee and $JANUS’s buyback share. Only ever buys and burns.'],
-    ['rewards', '$JANUS rewards wallet', '$JANUS’s 60% creator share. Split daily, of the 60: 10 to buyback, 35 to the pot, 15 to the treasury.'],
+    ['rewards', '$JANUS rewards wallet', 'All of $JANUS’s creator fee, locked. Split daily: 40% to buyback and burn, 35% to the pot, 25% to the treasury.'],
     ['pot', 'Community pot', 'Weekly champion burns and launch rebates.'],
     ['treasury', 'Treasury', 'Janus’s 10% of every coin’s creator fee, plus $JANUS’s treasury share. Runs and grows Janus.'],
     ['holders', 'Holders wallet', 'Each coin’s holder share, paid out to its holders daily. Only ever pays holders, or swaps a stock coin’s part to SOL first.'],

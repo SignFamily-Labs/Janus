@@ -16,10 +16,9 @@ export const RULES = {
   chunkMinLamports: 50_000_000n, // ...but no buy smaller than 0.05 SOL when splitting
 };
 
-// $JANUS's own fees: 60% creator slot to the rewards wallet, split so $JANUS's totals come out 40 / 35 / 25.
-// Of the creator slot: 10/60 to buyback (with the 30% burn share: 40), 35/60 to the community pot, 15/60 to the
-// treasury (with Janus's 10%: 25).
-export const JANUS_SPLIT = { buyback: 10n, pot: 35n, treasury: 15n, of: 60n };
+// $JANUS's own fees: its whole creator fee is locked to the rewards wallet (janus-token), split daily 40% to buyback
+// and burn, 35% to the community pot, 25% to the treasury.
+export const JANUS_SPLIT = { buyback: 40n, pot: 35n, treasury: 25n, of: 100n };
 export function splitRewards(lamports) {
   const buyback = (lamports * JANUS_SPLIT.buyback) / JANUS_SPLIT.of, pot = (lamports * JANUS_SPLIT.pot) / JANUS_SPLIT.of;
   return { buyback, pot, treasury: lamports - buyback - pot };

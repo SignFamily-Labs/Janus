@@ -2,7 +2,8 @@
 // Janus coins are the ones whose creator-fee sharing config lists Janus first at 10%, then the burn (or Side Treasury)
 // wallet at 30%, then the creator, with an optional holders share, locked (sol-lib janusSplit). One filtered scan finds them; then one batched read each for curves, mints and pools.
 import { PublicKey } from '@solana/web3.js';
-import { PUMP_SDK, PUMP_FEE_PROGRAM_ID, bondingCurvePda, canonicalPumpPoolPda, canonicalPumpPoolPdaWithQuote } from './pump.mjs';
+import { PUMP_SDK, PUMP_FEE_PROGRAM_ID, bondingCurvePda, canonicalPumpPoolPda, canonicalPumpPoolPdaWithQuote, feeSharingConfigPda } from './pump.mjs';
+import { janusTokenRoute } from './janus-token.mjs';
 import { TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID, getAssociatedTokenAddressSync } from '@solana/spl-token';
 import { SHARE_OFFSET, janusSplit, curveStats } from './sol-lib.mjs';
 import { pairOf, solRates } from './pairs.mjs';
@@ -24,6 +25,31 @@ export async function loadJanusCoins(conn, cfg, global) {
     const split = janusSplit(sc, cfg);
     if (split) list.push({ cfgPk: pubkey, mint: sc.mint, creator: split.creator, split });
   }
+  return withStats(conn, global, list);
+}
+
+// $JANUS, for the bot and the books only (it is not on the boards): launched outside Janus, its creator fee locked
+// 100% to the rewards wallet (janus-token). Null until cfg.janusMint is set and its fee route is locked.
+export async function loadJanusToken(conn, cfg, global) {
+  if (!cfg.janusMint) return null;
+  const mint = new PublicKey(cfg.janusMint), cfgPk = feeSharingConfigPda(mint);
+  const acc = await conn.getAccountInfo(cfgPk);
+  let sc = null; try { sc = acc && PUMP_SDK.decodeSharingConfig(acc); } catch { /* not a sharing config */ }
+  if (!janusTokenRoute(sc, cfg)) return null;
+  const curve = await conn.getAccountInfo(bondingCurvePda(mint));
+  const creator = curve ? PUMP_SDK.decodeBondingCurve(curve).creator.toBase58() : cfg.team ?? null;
+  const [coin] = await withStats(conn, global, [{ cfgPk, mint, creator, split: { creatorBps: 0, holderBps: 0, treasury: false } }]);
+  return coin ? { ...coin, side: null } : null;
+}
+
+// Every coin the bot pays out and buys back: the Janus coins, plus $JANUS once its fee route is locked.
+export async function loadBotCoins(conn, cfg, global) {
+  const [coins, token] = await Promise.all([loadJanusCoins(conn, cfg, global), loadJanusToken(conn, cfg, global)]);
+  return token ? [...coins, token] : coins;
+}
+
+// Prices, pools and launch times for coins found by their sharing config ({ cfgPk, mint, creator, split }).
+async function withStats(conn, global, list) {
   if (!list.length) return [];
   const mints = list.map((x) => x.mint);
   const [curves, infos, times] = await Promise.all([

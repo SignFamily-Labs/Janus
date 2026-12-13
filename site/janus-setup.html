@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d22c4">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:ital,wght@0,400;0,500;0,600;1,400;1,500&family=JetBrains+Mono:wght@400;500&display=swap">
+<title>$JANUS setup · Janus</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+.js-form{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin:0 0 20px}.js-form input{font-family:var(--mono)}
+.js-steps{margin:0 0 28px;padding-left:20px;color:var(--ink2);line-height:1.6}
+.js-addr{font:var(--fs-14) var(--mono);overflow-wrap:anywhere;color:var(--ink)}
+</style>
+</head>
+<body>
+<main id="main" tabindex="-1">
+  <section class="pagehead" data-face="bull"><div class="wrap">
+    <p class="eyebrow">$JANUS setup</p>
+    <h1>Lock $JANUS’s <em>fee route.</em></h1>
+    <p class="lede">For the team, once, right after $JANUS launches. This locks its whole creator fee to the public rewards wallet for good. The bot splits it there every day: 40% buyback and burn, 35% community pot, 25% treasury.</p>
+  </div></section>
+  <section class="section tight"><div class="wrap">
+    <ol class="js-steps">
+      <li>Launch $JANUS from the team wallet as a normal coin paired with SOL, with the 1% team buy.</li>
+      <li>Paste its mint address here, connect the same team wallet, and lock. Fees earned before the lock stay with the team wallet, so lock right away.</li>
+      <li>Send the $JANUS mint and the team wallet address to be added to the site. Addresses only, never a key.</li>
+    </ol>
+    <form class="js-form" id="form">
+      <div style="flex:1;min-width:260px"><label class="note" for="mint" style="display:block;margin:0 0 8px">$JANUS mint address</label><input id="mint" name="mint" autocomplete="off" spellcheck="false" placeholder="The coin’s address"></div>
+      <button class="btn" type="submit">Read</button>
+    </form>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+    <div id="out"></div>
+  </div></section>
+</main>
+<script type="module" src="app/janus-setup.js?v=1"></script>
+</body>
+</html>

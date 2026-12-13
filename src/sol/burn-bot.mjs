@@ -13,7 +13,7 @@ import { NATIVE_MINT, getAssociatedTokenAddressSync, createBurnCheckedInstructio
 import { PUMP_SDK, OnlinePumpSdk } from './pump.mjs';
 import { getBuyTokenAmountFromSolAmount, creatorVaultPda } from '@pump-fun/pump-sdk';
 import { pairByKey } from './pairs.mjs';
-import { loadJanusCoins } from './coins-lib.mjs';
+import { loadBotCoins } from './coins-lib.mjs';
 import { sigsSince, readTxs } from './score-lib.mjs';
 import { readLedger, planBuyback, splitRewards, MEMO, RULES } from './burn-lib.mjs';
 
@@ -136,7 +136,7 @@ export async function runBot({ conn, cfg, keys, now = Date.now(), dry = false, o
   const sdk = new OnlinePumpSdk(conn), w = walletsOf(cfg), report = { paid: [], split: null, buys: [], burns: [], skipped: [], errors: [] };
   if (keys.burn.publicKey.toBase58() !== w.burn) throw new Error('The burn key does not match the burn wallet in the settings.');
   // only: limit a run to some mints (tests use their own coins).
-  const all = await loadJanusCoins(conn, cfg, await sdk.fetchGlobal()), coins = only ? all.filter((c) => only.includes(c.mint)) : all;
+  const all = await loadBotCoins(conn, cfg, await sdk.fetchGlobal()), coins = only ? all.filter((c) => only.includes(c.mint)) : all;
   const fail = (step, c, e) => { report.errors.push({ step, mint: c?.mint ?? null, error: String(e?.message ?? e).slice(0, 200) }); log('✗', step, c?.symbol ?? '', String(e?.message ?? e).slice(0, 160)); };
 
   // 1) payouts
@@ -146,7 +146,7 @@ export async function runBot({ conn, cfg, keys, now = Date.now(), dry = false, o
     catch (e) { fail('payout', c, e); }
   }
 
-  // 2) $JANUS's rewards wallet: 10 / 35 / 15 of its 60
+  // 2) $JANUS's rewards wallet: 40 / 35 / 25 of what $JANUS's fees paid in
   if (keys.rewards && w.rewards && cfg.janusMint && w.pot) {
     if (keys.rewards.publicKey.toBase58() !== w.rewards) throw new Error('The rewards key does not match the rewards wallet in the settings.');
     // Split only what came in as $JANUS fees and isn't split yet (not the wallet's float), capped by its balance.

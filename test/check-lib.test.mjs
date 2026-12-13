@@ -86,3 +86,14 @@ test('ledger: run receipts are read and never counted as spending', () => {
   assert.deepEqual(runs[1].counts, { paid: 2, buys: 1, burns: 1, pot: 0, errors: 0 });
   assert.deepEqual(coins, {});
 });
+
+test('check: $JANUS is judged by its locked route to the rewards wallet', () => {
+  const token = (route) => base({ janusToken: true, holders: null, rules: { startAfterHours: 24, janusStartAfterHours: 24, minSol: 0.01 },
+    split: { locked: true, janus: false, token: route, shares: [{ role: 'rewards', bps: 10000 }] }, coin: { ...base().coin, symbol: 'JANUS', side: null } });
+  const ok = byId(checkList(token(true), NOW));
+  assert.equal(ok.split.state, 'ok'); assert.match(ok.split.title, /100% to the rewards wallet/);
+  assert.equal(ok.listed.state, 'ok'); assert.equal(ok.keys.state, 'ok');
+  assert.equal(ok.side, undefined); assert.equal(ok.holders.state, 'off'); assert.equal(ok.holders.detail, '');
+  const no = checkList(token(false), NOW);
+  assert.equal(no.at(-1).id, 'split'); assert.equal(no.at(-1).state, 'bad');
+});

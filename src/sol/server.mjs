@@ -10,6 +10,7 @@ import { parseTrade } from './trades-lib.mjs';
 import { tradeEventsFor } from './trade-events.mjs';
 import { isPubkey, janusCreator, janusSplit } from './sol-lib.mjs';
 import { pairOf } from './pairs.mjs';
+import { janusTokenRoute } from './janus-token.mjs';
 import { poolOf } from './coins-lib.mjs';
 import { SOL_CONFIG as cfg } from './sol-config.mjs';
 
@@ -78,7 +79,7 @@ async function readChart(mintStr, env) {
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { Keypair } from '@solana/web3.js';
 import bs58 from 'bs58';
-import { loadJanusCoins } from './coins-lib.mjs';
+import { loadJanusCoins, loadBotCoins } from './coins-lib.mjs';
 import { ledgerNow, runBot, walletsOf, runReceipt } from './burn-bot.mjs';
 import { RULES } from './burn-lib.mjs';
 import { potNow, runPot } from './pot-bot.mjs';
@@ -107,7 +108,7 @@ const s = (x) => String(x);
 export async function burnsNow(env = process.env) {
   if (books && Date.now() - books.at < BOOKS_MS) return books;
   booksRun ??= (async () => {
-    const conn = connect(env), coins = await loadJanusCoins(conn, cfg, await pumpGlobal(conn));
+    const conn = connect(env), coins = await loadBotCoins(conn, cfg, await pumpGlobal(conn)); // $JANUS too, once locked
     const [{ coins: led, rewards, runs }, pot, now, hold, tre] = await Promise.all([ledgerNow({ conn, cfg, coins }), potNow({ conn, cfg }), standingNow(conn, coins).catch(() => null),
       holdersNow({ conn, cfg, coins }), treasuryNow({ conn, cfg, coins })]);
     const sym = Object.fromEntries(coins.map((c) => [c.mint, c.symbol]));
@@ -167,12 +168,12 @@ export async function checkNow(mintStr, env = process.env) {
   const [scAcc, curveAcc] = await conn.getMultipleAccountsInfo([feeSharingConfigPda(mint), bondingCurvePda(mint)]);
   let sc = null; try { sc = scAcc && PUMP_SDK.decodeSharingConfig(scAcc); } catch { /* not a sharing config */ }
   let curve = null; try { curve = curveAcc && PUMP_SDK.decodeBondingCurve(curveAcc); } catch { /* not a curve */ }
-  const role = (a) => (a === cfg.janus ? 'janus' : a === cfg.burn ? 'burn' : a === cfg.sideTreasury ? 'sideTreasury' : a === cfg.holders ? 'holders' : 'creator');
-  const split = sc ? { locked: !!sc.adminRevoked, janus: !!janusSplit(sc, cfg), shares: sc.shareholders.map((x) => ({ role: role(x.address.toBase58()), address: x.address.toBase58(), bps: Number(x.shareBps) })) } : null;
+  const role = (a) => (a === cfg.janus ? 'janus' : a === cfg.burn ? 'burn' : a === cfg.sideTreasury ? 'sideTreasury' : a === cfg.holders ? 'holders' : a === cfg.rewards ? 'rewards' : 'creator');
+  const split = sc ? { locked: !!sc.adminRevoked, janus: !!janusSplit(sc, cfg), token: janusTokenRoute(sc, cfg), shares: sc.shareholders.map((x) => ({ role: role(x.address.toBase58()), address: x.address.toBase58(), bps: Number(x.shareBps) })) } : null;
   const b = await burnsNow(env);
   const pick = (list) => list.find((x) => x.mint === mintStr) ?? null;
   const out = {
-    at: Date.now(), net: cfg.net, mint: mintStr, bot: b.bot, rules: b.rules, runs: b.runs,
+    at: Date.now(), net: cfg.net, mint: mintStr, janusToken: !!cfg.janusMint && mintStr === cfg.janusMint, bot: b.bot, rules: b.rules, runs: b.runs,
     curve: curve ? { complete: !!curve.complete, pair: pairOf(curve.quoteMint)?.key ?? null, creatorFeeWaiting: String(curve.creatorFee ?? 0) } : null,
     split, coin: pick(b.coins), holders: pick(b.holders), treasury: pick(b.treasuries),
     wallets: Object.fromEntries(Object.entries(b.wallets).map(([k, w]) => [k, w.address])),

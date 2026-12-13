@@ -16,6 +16,7 @@ await build({
     rules: 'src/sol/rules-app.mjs',
     janus: 'src/sol/janus-app.mjs',
     check: 'src/sol/check-app.mjs',
+    'janus-setup': 'src/sol/janus-setup-app.mjs',
   },
   bundle: true,
   splitting: true,
@@ -29,7 +30,7 @@ await build({
   chunkNames: 'chunk-[hash]',
   legalComments: 'none',
 });
-console.log('built site/app/ (home, explore, launch, coin, me, janus, rules, check)');
+console.log('built site/app/ (home, explore, launch, coin, me, janus, rules, check, janus-setup)');
 
 // The server code (scoreboard, charts), bundled with its packages into one self-contained file for the api/sol functions.
 // Vercel's Node can then load it without resolving packages itself (the Pump SDK's packaging trips older Node).

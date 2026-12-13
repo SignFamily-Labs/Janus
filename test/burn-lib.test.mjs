@@ -48,9 +48,19 @@ test('ignores failed, repeated, untagged and other coins', () => {
   assert.equal(coins[M].in, 100n); assert.equal(coins[M].spent, 0n); assert.equal(Object.keys(coins).length, 1);
 });
 
-test('split of the rewards: 10 / 35 / 15 of 60, nothing lost to rounding', () => {
-  const s = splitRewards(60_000_001n);
-  assert.equal(s.buyback, 10_000_000n); assert.equal(s.pot, 35_000_000n); assert.equal(s.buyback + s.pot + s.treasury, 60_000_001n);
+test('split of the rewards: 40 / 35 / 25 of all $JANUS fees, nothing lost to rounding', () => {
+  const s = splitRewards(100_000_001n);
+  assert.equal(s.buyback, 40_000_000n); assert.equal(s.pot, 35_000_000n); assert.equal(s.treasury, 25_000_001n);
+});
+
+test('$JANUS route: locked, one shareholder, the rewards wallet at 100%', async () => {
+  const { janusTokenRoute } = await import('../src/sol/janus-token.mjs');
+  const cfg = { rewards: 'R' }, sh = (a, bps) => ({ address: { toBase58: () => a }, shareBps: bps });
+  assert.equal(janusTokenRoute({ adminRevoked: true, shareholders: [sh('R', 10000)] }, cfg), true);
+  assert.equal(janusTokenRoute({ adminRevoked: false, shareholders: [sh('R', 10000)] }, cfg), false); // still changeable
+  assert.equal(janusTokenRoute({ adminRevoked: true, shareholders: [sh('R', 9000), sh('X', 1000)] }, cfg), false);
+  assert.equal(janusTokenRoute({ adminRevoked: true, shareholders: [sh('X', 10000)] }, cfg), false);
+  assert.equal(janusTokenRoute(null, cfg), false);
 });
 
 test('plan: waits 24 h, rolls over small amounts, splits big ones', () => {
