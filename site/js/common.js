@@ -176,7 +176,9 @@ function slider(nav) {
 export function mountChrome(active) {
   if (!document.querySelector('link[rel=icon]')) document.head.append(h('link', { rel: 'icon', href: 'favicon.svg', type: 'image/svg+xml' }));
   const ph = document.querySelector('.pagehead');
-  if (ph) import('./engrave.js').then(({ scene }) => scene(ph, 'right', { face: ph.dataset.face }));
+  // Page heads alternate bull and bear by route; a head marked data-follow="side" shows the side in the link (?side=bear).
+  const qside = new URLSearchParams(location.search).get('side');
+  if (ph) ph.scene = import('./engrave.js').then(({ scene }) => scene(ph, 'right', { face: ph.dataset.follow === 'side' && /^(bull|bear)$/.test(qside) ? qside : ph.dataset.face }));
   const nav = [['/explore', 'Explore'], ['/launch', 'Launch'], ['/me', 'My coins'], ['/janus', '$JANUS']];
   const top = h('header', { class: 'top' }, h('div', { class: 'wrap' },
     h('a', { class: 'brand', href: '/', 'aria-label': 'Janus home' }, markSVG(), 'JANUS'),

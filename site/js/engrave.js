@@ -80,4 +80,6 @@ export function scene(host, layout = 'pair', { face } = {}) {
   soon(run); // first draw never waits on the resize debounce
   addEventListener('load', () => { last = ''; run(); }, { once: true }); // fonts/layout may settle after load
   new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(run, last ? 160 : 0); }).observe(host);
+  // Swap the face (bull or bear) in place, e.g. when the launch form changes side.
+  return { face(f) { if (f === face) return; face = f; last = ''; want = ''; run(); } };
 }

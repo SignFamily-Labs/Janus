@@ -152,6 +152,11 @@ function refresh() {
   const nm = $('name').value.trim(), sy = $('symbol').value.trim().replace(/^\$/, '').toUpperCase();
   for (const id of ['pv-av', 'drop-av']) { const a = $(id); a.replaceChildren(); if (imgUrl) a.append(h('img', { src: imgUrl, alt: '', width: 96, height: 96 })); else a.textContent = id === 'pv-av' ? (sy || '?').slice(0, 2) : '+'; }
   $('pv-name').textContent = nm || 'Your coin'; $('pv-sym').textContent = '$' + (sy || 'SYMBOL');
+  // Examples follow the side; the page head shows the side's face.
+  const bear = st.side === 'bear';
+  $('symbol').placeholder = bear ? 'JBEAR' : 'JBULL';
+  $('name').placeholder = bear ? 'e.g. Janus Bear Coin…' : 'e.g. Janus Bull Coin…';
+  if (st.side) document.querySelector('.pagehead')?.scene?.then((sc) => sc?.face(st.side));
   $('pv-side').replaceChildren(st.side ? sideBadge(st.side) : '');
   if (st.side && $('pcard').dataset.side !== st.side) { $('pcard').dataset.side = st.side; $('pface').replaceChildren(coinFace(st.side)); }
   $('pv-pair').textContent = pairNow().symbol;

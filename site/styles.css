@@ -886,3 +886,19 @@ input[aria-invalid=true]:focus-visible,textarea[aria-invalid=true]:focus-visible
 .wx::after{inset:-5px}
 /* Launch side cards: headline in serif, like every other card headline. */
 .sidecard b{font:400 var(--fs-26)/1.05 var(--serif);letter-spacing:var(--tr-26)}
+
+/* ============ Final polish ============ */
+/* Nav: the current page always sits on a cream pill with blue text (7.6:1), with or without the sliding hover pill. */
+.top .navring a[aria-current=page]{background:var(--cream);color:var(--blue)}
+.top .navring a[aria-current=page] small{opacity:1}
+.navring .nav-ind::after{display:none}
+/* Social link placeholders in Inter Tight like every other field; what you type stays mono. */
+.soc input::placeholder{font-family:var(--sans)}
+/* Risk note: the whole row is the tap target. */
+.check{cursor:pointer;min-height:44px;padding:6px 0;align-items:center!important}
+.check input{width:20px!important;height:20px;margin:0!important;flex:none;cursor:pointer}
+/* Phones and tablets: 44px tap targets in the nav. */
+@media(max-width:900px),(pointer:coarse){.top .navring a{min-height:44px;align-items:center}}
+/* While the hover pill is on another link, the current page steps back so there is only one pill. */
+.navring:has(a.lit:not([aria-current=page])) a[aria-current=page]{background:none;color:rgba(243,238,219,.86)}
+.navring:has(a.lit:not([aria-current=page])) a[aria-current=page] small{opacity:.55}
