@@ -40,6 +40,13 @@ export async function send(conn, kp, ixs, cu = 400_000, luts = null) {
   }
 }
 
+// The run's receipt: a memo from the burn wallet with the day and what was done (counts only), so the public books
+// show the bot ran on a day with nothing to buy. About 0.000005 SOL a day. Never throws: a receipt is not worth a failed run.
+export async function runReceipt(conn, kp, stage, day, counts) {
+  const text = `janus:run${stage === 2 ? '2' : ''} ${day}` + Object.entries(counts).map(([k, v]) => ` ${k}=${Number(v) | 0}`).join('');
+  return send(conn, kp, [memo(kp.publicKey, text)], 20_000).catch(() => null);
+}
+
 // The wallet addresses the books are kept for (public), from the site settings.
 export const walletsOf = (cfg) => ({ burn: cfg.burn, rewards: cfg.rewards ?? null, pot: cfg.pot ?? null, treasury: cfg.treasury ?? cfg.janus, team: cfg.team ?? null });
 

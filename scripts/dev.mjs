@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { prepareUpload, MAX_BODY } from '../src/sol/upload-lib.mjs';
 import { buildMarket, getJson } from '../src/sol/market-lib.mjs';
 import { forwardRpc, originAllowed, upstreamFor, MAX_RPC_BODY } from '../src/sol/rpc-lib.mjs';
-import { scoreNow, chartNow, burnsNow } from '../src/sol/server.mjs';
+import { scoreNow, chartNow, burnsNow, checkNow } from '../src/sol/server.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'site');
 const API = 'https://api.montramarkets.xyz';
@@ -63,6 +63,11 @@ http.createServer(async (req, res) => {
       return;
     }
     if (url.pathname === '/api/sol/burns') { try { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(await burnsNow())); } catch (e) { console.error(e); res.writeHead(502, { 'content-type': 'application/json' }).end('{"error":"Books unavailable"}'); } return; }
+    if (url.pathname === '/api/sol/check') {
+      try { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(await checkNow(url.searchParams.get('mint') ?? ''))); }
+      catch (e) { console.error(e); res.writeHead(e.code === 'NOT_JANUS' ? 400 : 502, { 'content-type': 'application/json' }).end('{"error":"Check unavailable"}'); }
+      return;
+    }
     if (url.pathname === '/api/sol/score') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(await scoreNow())); return; }
     if (url.pathname === '/api/sol/market') { const now = Date.now(); if (!market || now - market.at > 60_000) market = { at: now, body: JSON.stringify(await buildMarket(getJson)) }; res.writeHead(200, { 'content-type': 'application/json' }).end(market.body); return; }
     let p = decodeURIComponent(url.pathname);

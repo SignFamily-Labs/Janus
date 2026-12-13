@@ -54,17 +54,21 @@ export const boughtIn = (tx, mint, owner) => {
 // mints: base58 mints of Janus coins. wallets: { burn, rewards?, pot?, treasury?, team? }; janusMint: $JANUS, if launched.
 // stocks: { [coin mint]: stock mint } for stock-paired coins.
 // Team burns: any burn of $JANUS signed by the team wallet (its 1% launch buy, burned in two tranches), counted apart.
-// Returns { coins: { [mint]: { in, spent, available, bought, burned, events: [...] } }, rewards: { in, split: [...] } }.
+// Returns { coins: { [mint]: { in, spent, available, bought, burned, events: [...] } }, rewards: { in, split: [...] },
+// runs: [{ stage, day, t, sig, counts }] (newest first) }.
 export function readLedger(txs, { mints, wallets, janusMint = null, stocks = {} }) {
   const set = new Set(mints), coins = {}, seen = new Set();
   // What moved for a coin, in its pair: the burn wallet's SOL, or its balance of the coin's stock.
   const paid = (tx, m) => (stocks[m] ? tokenDelta(tx, wallets.burn, stocks[m]) : delta(tx, wallets.burn));
   const coin = (m) => (coins[m] ??= { in: 0n, spent: 0n, bought: 0n, burned: 0n, teamBurned: 0n, events: [] });
-  const rewards = { in: 0n, split: [] };
+  const rewards = { in: 0n, split: [] }, runs = [];
   for (const tx of [...txs].sort((a, b) => (a.blockTime ?? 0) - (b.blockTime ?? 0))) {
     if (!tx?.meta || tx.meta.err) continue;
     const sig = tx.transaction.signatures[0]; if (seen.has(sig)) continue; seen.add(sig);
     const t = (tx.blockTime ?? 0) * 1000, logs = (tx.meta.logMessages ?? []).join('\n'), keys = keysOf(tx), memos = memosOf(tx);
+    // The daily run's receipt (burn-bot runReceipt): proof the bot ran, even on a day with nothing to do.
+    const run = memos.map((m) => /^janus:run(2?) (\d{4}-\d\d-\d\d)((?: \w+=\d+)*)$/.exec(m)).find(Boolean);
+    if (run) { runs.push({ stage: run[1] ? 2 : 1, day: run[2], t, sig, counts: Object.fromEntries(run[3].trim().split(' ').filter(Boolean).map((x) => { const [k, v] = x.split('='); return [k, Number(v)]; })) }); continue; }
     const tag = memos.map((m) => /^janus:(buyback|burn|split) ?(\S*)/.exec(m)).find(Boolean);
     const teamBurn = janusMint && wallets.team ? burnsIn(tx, janusMint, wallets.team) : 0n;
     if (teamBurn > 0n) {
@@ -87,7 +91,7 @@ export function readLedger(txs, { mints, wallets, janusMint = null, stocks = {} 
     }
   }
   for (const c of Object.values(coins)) { c.available = c.in - c.spent; c.events.sort((a, b) => b.t - a.t); }
-  return { coins, rewards };
+  return { coins, rewards, runs: runs.reverse() };
 }
 
 // What the bot should do today for one coin. firstTradeAt: ms; available: waiting, in the coin's pair; now: ms.

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d22c4">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:ital,wght@0,400;0,500;0,600;1,400;1,500&family=JetBrains+Mono:wght@400;500&display=swap">
+<title>Launch check · Janus</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+.ck-form{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin:0 0 28px}.ck-form input{font-family:var(--mono)}
+.ck-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.ck-list li{display:grid;grid-template-columns:28px 1fr;gap:4px 12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.ck-list li b{font-weight:600;color:var(--ink)}.ck-list li p{grid-column:2;margin:0;color:var(--ink2);font-size:var(--fs-14);line-height:1.5}
+.ck-mark{font:500 var(--fs-14) var(--mono);width:22px;height:22px;display:grid;place-items:center;border-radius:2px;border:1px solid var(--line2);color:var(--ink3)}
+.ck-mark.ok{background:var(--blue);border-color:var(--blue);color:#fff}.ck-mark.bad{background:var(--bear-ink);border-color:var(--bear-ink);color:#fff}.ck-mark.wait{color:var(--blue);border-color:var(--blue)}
+.ck-list li.off{opacity:.6}
+.ck-sum{font:var(--fs-14) var(--mono);color:var(--ink2);margin:0 0 14px;font-variant-numeric:tabular-nums}
+.ck-day{margin:28px 0 0}.ck-day h3{font:500 var(--fs-14) var(--mono);color:var(--ink3);margin:0 0 6px}
+.ck-day ul{list-style:none;margin:0;padding:0}.ck-day li{display:flex;gap:14px;padding:8px 0;border-bottom:1px solid var(--line);font-size:var(--fs-14);color:var(--ink2);font-variant-numeric:tabular-nums}
+.ck-day time{font-family:var(--mono);color:var(--ink3);flex:none}.ck-day a{margin-left:auto;flex:none}
+</style>
+</head>
+<body>
+<main id="main" tabindex="-1">
+  <section class="pagehead" data-face="bull"><div class="wrap">
+    <p class="eyebrow">Launch check</p>
+    <h1>Is the coin <em>set up right?</em></h1>
+    <p class="lede">Paste a coin’s mint address. This reads the chain and checks its fee split, its listing and the daily bot: fees, buybacks, holder rewards and its Side Treasury.</p>
+  </div></section>
+  <section class="section tight"><div class="wrap">
+    <form class="ck-form" id="form">
+      <div style="flex:1;min-width:260px"><label class="note" for="mint" style="display:block;margin:0 0 8px">Mint address</label><input id="mint" name="mint" autocomplete="off" spellcheck="false" placeholder="The coin’s address"></div>
+      <button class="btn primary" type="submit">Check</button>
+    </form>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+    <div id="out"></div>
+  </div></section>
+</main>
+<script type="module" src="app/check.js?v=1"></script>
+</body>
+</html>

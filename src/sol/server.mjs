@@ -8,7 +8,7 @@ import { upstreamFor } from './rpc-lib.mjs';
 import { buildScore, sigsSince, readTxs } from './score-lib.mjs';
 import { parseTrade } from './trades-lib.mjs';
 import { tradeEventsFor } from './trade-events.mjs';
-import { isPubkey, janusCreator } from './sol-lib.mjs';
+import { isPubkey, janusCreator, janusSplit } from './sol-lib.mjs';
 import { pairOf } from './pairs.mjs';
 import { poolOf } from './coins-lib.mjs';
 import { SOL_CONFIG as cfg } from './sol-config.mjs';
@@ -79,7 +79,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { Keypair } from '@solana/web3.js';
 import bs58 from 'bs58';
 import { loadJanusCoins } from './coins-lib.mjs';
-import { ledgerNow, runBot, walletsOf } from './burn-bot.mjs';
+import { ledgerNow, runBot, walletsOf, runReceipt } from './burn-bot.mjs';
 import { RULES } from './burn-lib.mjs';
 import { potNow, runPot } from './pot-bot.mjs';
 import { holdersNow, runHolders } from './holders-bot.mjs';
@@ -108,7 +108,7 @@ export async function burnsNow(env = process.env) {
   if (books && Date.now() - books.at < BOOKS_MS) return books;
   booksRun ??= (async () => {
     const conn = connect(env), coins = await loadJanusCoins(conn, cfg, await pumpGlobal(conn));
-    const [{ coins: led, rewards }, pot, now, hold, tre] = await Promise.all([ledgerNow({ conn, cfg, coins }), potNow({ conn, cfg }), standingNow(conn, coins).catch(() => null),
+    const [{ coins: led, rewards, runs }, pot, now, hold, tre] = await Promise.all([ledgerNow({ conn, cfg, coins }), potNow({ conn, cfg }), standingNow(conn, coins).catch(() => null),
       holdersNow({ conn, cfg, coins }), treasuryNow({ conn, cfg, coins })]);
     const sym = Object.fromEntries(coins.map((c) => [c.mint, c.symbol]));
     const w = walletsOf(cfg), addrs = Object.entries({ ...w, janus: cfg.janus, holders: cfg.holders ?? null, sideTreasury: cfg.sideTreasury ?? null }).filter(([, a]) => a);
@@ -132,12 +132,16 @@ export async function burnsNow(env = process.env) {
       // Holder rewards and Side Treasuries, per coin (amounts: lamports, or the stock's smallest unit).
       holders: coins.filter((c) => c.holderBps > 0).map((c) => {
         const b = hold.coins[c.mint] ?? { in: 0n, swappedIn: 0n, paid: 0n, payouts: 0, recipients: 0, available: 0n, stockWaiting: 0n };
-        return { mint: c.mint, symbol: c.symbol, pair: c.pair ?? 'SOL', decimals: c.decimals ?? 9, holderPct: c.holderBps / 100, in: s(b.in + b.swappedIn), paid: s(b.paid), payouts: b.payouts, recipients: b.recipients, waiting: s(b.available > 0n ? b.available : 0n), stockWaiting: s(b.stockWaiting) };
+        return { mint: c.mint, symbol: c.symbol, pair: c.pair ?? 'SOL', decimals: c.decimals ?? 9, holderPct: c.holderBps / 100, in: s(b.in + b.swappedIn), paid: s(b.paid), payouts: b.payouts, recipients: b.recipients, waiting: s(b.available > 0n ? b.available : 0n), stockWaiting: s(b.stockWaiting),
+          events: (b.events ?? []).slice(0, 40).map((e) => ({ kind: e.kind, sig: e.sig, t: e.t, sol: s(e.sol ?? 0n), stock: e.stock != null ? s(e.stock) : null, wallets: e.wallets ?? null })) };
       }),
       treasuries: coins.filter((c) => c.treasury).map((c) => {
         const b = tre.coins[c.mint] ?? { in: 0n, held: 0n, booked: 0n, costMicroUsd: 0n, spent: 0n, bought: 0n, burned: 0n };
-        return { mint: c.mint, symbol: c.symbol, pair: c.pair, decimals: c.decimals, rate: c.rate ?? null, in: s(b.in), held: s(b.held), booked: s(b.booked), costMicroUsd: s(b.costMicroUsd), spent: s(b.spent), burned: s(b.burned) };
+        return { mint: c.mint, symbol: c.symbol, pair: c.pair, decimals: c.decimals, rate: c.rate ?? null, in: s(b.in), held: s(b.held), booked: s(b.booked), costMicroUsd: s(b.costMicroUsd), spent: s(b.spent), burned: s(b.burned),
+          events: (b.events ?? []).slice(0, 40).map((e) => ({ kind: e.kind, sig: e.sig, t: e.t, stock: e.stock != null ? s(e.stock) : null, tokens: e.tokens != null ? s(e.tokens) : null, priceMicroUsd: e.priceMicroUsd != null ? s(e.priceMicroUsd) : null })) };
       }),
+      // The daily run's receipts (newest first): when the bot ran, and what it did.
+      runs: (runs ?? []).slice(0, 30).map((r) => ({ stage: r.stage, day: r.day, t: r.t, sig: r.sig, counts: r.counts })),
       rewards: { in: s(rewards.in), split: rewards.split.slice(-60).reverse().map((x) => ({ sig: x.sig, t: x.t, buyback: s(x.buyback), pot: s(x.pot), treasury: s(x.treasury) })) },
       coins: coins.map((c) => {
         const b = led[c.mint] ?? { in: 0n, spent: 0n, available: 0n, bought: 0n, burned: 0n, teamBurned: 0n, events: [] };
@@ -150,6 +154,32 @@ export async function burnsNow(env = process.env) {
     return books;
   })().finally(() => { booksRun = null; });
   return booksRun;
+}
+
+// ---- launch check: one coin's setup, schedule and bot activity, for the check page (30 s fresh). Any mint may be
+// asked about (the answer says why it is not on Janus), so it costs one batched read plus the shared books.
+const CHECK_MS = 30_000, checks = new Map();
+export async function checkNow(mintStr, env = process.env) {
+  if (!isPubkey(mintStr)) throw new NotJanus();
+  const hit = checks.get(mintStr);
+  if (hit && Date.now() - hit.at < CHECK_MS) return hit;
+  const conn = connect(env), mint = new PublicKey(mintStr);
+  const [scAcc, curveAcc] = await conn.getMultipleAccountsInfo([feeSharingConfigPda(mint), bondingCurvePda(mint)]);
+  let sc = null; try { sc = scAcc && PUMP_SDK.decodeSharingConfig(scAcc); } catch { /* not a sharing config */ }
+  let curve = null; try { curve = curveAcc && PUMP_SDK.decodeBondingCurve(curveAcc); } catch { /* not a curve */ }
+  const role = (a) => (a === cfg.janus ? 'janus' : a === cfg.burn ? 'burn' : a === cfg.sideTreasury ? 'sideTreasury' : a === cfg.holders ? 'holders' : 'creator');
+  const split = sc ? { locked: !!sc.adminRevoked, janus: !!janusSplit(sc, cfg), shares: sc.shareholders.map((x) => ({ role: role(x.address.toBase58()), address: x.address.toBase58(), bps: Number(x.shareBps) })) } : null;
+  const b = await burnsNow(env);
+  const pick = (list) => list.find((x) => x.mint === mintStr) ?? null;
+  const out = {
+    at: Date.now(), net: cfg.net, mint: mintStr, bot: b.bot, rules: b.rules, runs: b.runs,
+    curve: curve ? { complete: !!curve.complete, pair: pairOf(curve.quoteMint)?.key ?? null, creatorFeeWaiting: String(curve.creatorFee ?? 0) } : null,
+    split, coin: pick(b.coins), holders: pick(b.holders), treasury: pick(b.treasuries),
+    wallets: Object.fromEntries(Object.entries(b.wallets).map(([k, w]) => [k, w.address])),
+  };
+  checks.set(mintStr, out);
+  if (checks.size > 200) checks.delete(checks.keys().next().value);
+  return out;
 }
 
 // The hour (UTC) of today's run, from the date and a secret: random-looking, unknown to anyone without the secret.
@@ -177,7 +207,13 @@ export function botStatus(env = process.env) {
 const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 // Stage two of the daily run: holder rewards and Side Treasuries. No error text: it could carry the RPC address.
-async function stageTwo(env) {
+// The run's receipt, signed by the burn wallet; skipped when its key is unreadable.
+async function receipt(conn, env, stage, day, counts) {
+  let kp; try { kp = keyFrom(env.BURN_KEY); } catch { return null; }
+  return kp ? runReceipt(conn, kp, stage, day, counts) : null;
+}
+
+async function stageTwo(env, now) {
   const conn = connect(env);
   let holders = null, treasury = null, all = null;
   const coinsNow = async () => (all ??= await loadJanusCoins(conn, cfg, await pumpGlobal(conn)));
@@ -189,6 +225,8 @@ async function stageTwo(env) {
     try { const r = await runTreasury({ conn, cfg, key: keyFrom(env.TREASURY_KEY), coins: await coinsNow() }); treasury = { booked: r.booked.length, buys: r.buys.length, burns: r.burns.length, errors: r.errors.map((e) => e.step) }; }
     catch { treasury = { errors: ['treasury'] }; }
   }
+  await receipt(conn, env, 2, new Date(now - 36e5).toISOString().slice(0, 10), {
+    holders: holders?.payouts ?? 0, booked: treasury?.booked ?? 0, buys: treasury?.buys ?? 0, errors: (holders?.errors?.length ?? 0) + (treasury?.errors?.length ?? 0) });
   books = null;
   return { holders, treasury };
 }
@@ -201,7 +239,7 @@ export async function burnRun({ auth = '', env = process.env, now = Date.now() }
   // Two stages, to stay inside the function's time limit: buybacks and the pot in the day's secret hour, then holder
   // rewards and Side Treasuries the hour after (once the payouts have filled their wallets).
   const prev = new Date(now - 36e5), second = prev.getUTCHours() === runHour(prev.toISOString().slice(0, 10), env.CRON_SECRET);
-  if (second) return { status: 200, body: { ran: true, stage: 2, ...(await stageTwo(env)) } };
+  if (second) return { status: 200, body: { ran: true, stage: 2, ...(await stageTwo(env, now)) } };
   if (d.getUTCHours() !== hour) return { status: 200, body: { ran: false, why: 'Not this hour' } };
   const conn = connect(env);
   const report = await runBot({ conn, cfg, keys: { burn: keyFrom(env.BURN_KEY), rewards: keyFrom(env.REWARDS_KEY) }, now, gapMs: [1000, 4000] });
@@ -213,6 +251,7 @@ export async function burnRun({ auth = '', env = process.env, now = Date.now() }
       pot = { week: r.week, rebates: r.rebates.length, buys: r.buys.length, burns: r.burns.length, errors: r.errors.map((e) => e.step) };
     } catch { pot = { errors: ['pot'] }; } // no error text: it could carry the RPC address
   }
+  await receipt(conn, env, 1, day, { paid: report.paid.length, buys: report.buys.length, burns: report.burns.length, pot: (pot?.rebates ?? 0) + (pot?.buys ?? 0), errors: report.errors.length + (pot?.errors?.length ?? 0) });
   books = null;
   return { status: 200, body: { ran: true, paid: report.paid.length, buys: report.buys.length, burns: report.burns.length, errors: report.errors.map((e) => e.step), pot } };
 }

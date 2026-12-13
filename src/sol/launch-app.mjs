@@ -11,7 +11,7 @@ import { h } from '../../site/js/common.js';
 import { coinFace } from '../../site/js/coin-mark.js';
 import { SOCIAL_ICONS } from '../../site/js/social-icons.js';
 import { cleanSocial } from '../launch-lib.mjs';
-import { buildMetadata, SIDE_LABEL, solRefusal, janusShares, DEFAULT_SPLIT, HOLDER_PCTS, holderBpsOf, curveStats, isPubkey } from './sol-lib.mjs';
+import { buildMetadata, SIDE_LABEL, solRefusal, janusShares, janusSplit, DEFAULT_SPLIT, HOLDER_PCTS, holderBpsOf, curveStats, isPubkey } from './sol-lib.mjs';
 import { sideBadge, solContext, pumpGlobal, sendAndConfirm, latestBlockhash, signFresh, expiredText, errDetail } from './board.mjs';
 import { solWallet } from './wallet.mjs';
 import { solConnect } from './header.mjs';
@@ -33,6 +33,7 @@ async function init() {
   for (const id of ['name', 'symbol', 'desc', 'risk', ...SOCIALS.map((k) => 'soc-' + k)]) $(id).addEventListener('input', refresh);
   $('image').addEventListener('change', (e) => { st.image = e.target.files[0] ?? null; refresh(); });
   $('launch').addEventListener('click', onLaunch);
+  $('testrun').addEventListener('click', () => onTestRun().catch((e) => { console.error(e); log(['The test run could not finish.', errDetail(e)], 'bad'); }).finally(() => { $('testrun').disabled = false; $('testrun').textContent = 'Test run · sends nothing'; }));
   renderPairs();
   $('firstbuy').addEventListener('input', refresh);
   $('feeto').addEventListener('input', refresh);
@@ -174,6 +175,7 @@ function refresh() {
   const b = $('launch');
   // Faded until every field is filled; then it connects a wallet or launches.
   b.disabled = st.busy || need.length > 0;
+  $('testrun').disabled = st.busy;
   b.textContent = st.busy ? 'Launching…' : need.length || solWallet.account ? 'Launch coin' : 'Connect wallet to launch';
   $('need').textContent = need.length ? 'Still needed: ' + need.join(', ') + (solWallet.account ? '.' : ', then connect a Solana wallet.') : solWallet.account ? `Ready. ${solWallet.name} will ask you to approve.` : 'Everything is filled in. Connect a Solana wallet to launch.';
 }
@@ -201,27 +203,10 @@ async function onLaunch() {
     log(`Building the launch. ${solWallet.name} will ask you to approve ${pair.stock && fb.lamports ? 'three' : 'two'} transactions at once…`);
     const mint = Keypair.generate();
     const owner = new PublicKey(solWallet.account);
-    const shares = janusShares({ janus: st.cfg.janus, burn: st.cfg.burn, creator: feeTo().address ?? owner.toBase58(),
-      holders: st.cfg.holders ?? null, holderPct: st.cfg.holders ? st.holderPct ?? 0 : 0, treasury: treasuryOn() ? st.cfg.sideTreasury : null }).map((x) => ({ ...x, address: new PublicKey(x.address) }));
+    const shares = sharesFor(owner);
     // 1) create the coin. 2) lock the creator fee split (Janus 10, burn or treasury 30, creator, holders). Too big for
     // one transaction.
-    // With a first buy, the buy rides in the create transaction, so nobody can buy before the creator. A stock pair's
-    // first buy is paid in SOL: a swap into the stock goes first, and the buy spends the least that swap can return.
-    const quote = pair.stock ? { quoteMint: new PublicKey(pair.mint), quoteTokenProgram: new PublicKey(pair.program) } : {};
-    let createIxs, swap = null;
-    if (fb.lamports && pair.stock) {
-      const jq = await swapQuote({ inputMint: SOL_MINT, outputMint: pair.mint, amount: fb.lamports.toString(), slippageBps: 100 });
-      const spend = BigInt(jq.otherAmountThreshold);
-      const tokens = BigInt(getBuyTokenAmountFromSolAmount({ ...newCurve(pair), amount: new BN(spend.toString()) }).toString());
-      swap = await swapInstructions(jq, owner);
-      createIxs = await PUMP_SDK.createV2AndBuyV2Instructions({ global: st.pump, mint: mint.publicKey, name: meta.name, symbol: meta.symbol, uri, creator: owner, user: owner, amount: new BN(tokens.toString()), quoteAmount: new BN(spend.toString()), mayhemMode: false, ...quote });
-    } else if (fb.lamports) {
-      createIxs = await PUMP_SDK.createV2AndBuyInstructions({ global: st.pump, mint: mint.publicKey, name: meta.name, symbol: meta.symbol, uri, creator: owner, user: owner, amount: new BN(fb.tokens.toString()), solAmount: new BN(fb.lamports.toString()), mayhemMode: false });
-    } else {
-      createIxs = [await PUMP_SDK.createV2Instruction({ mint: mint.publicKey, name: meta.name, symbol: meta.symbol, uri, creator: owner, user: owner, mayhemMode: false, ...quote })];
-    }
-    // We set the priority fee ourselves, so wallets have no reason to edit the transaction.
-    const budget = [ComputeBudgetProgram.setComputeUnitLimit({ units: fb.lamports ? 400_000 : 300_000 }), ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_MICROLAMPORTS })];
+    const { createIxs, swap, budget } = await createParts({ owner, mint: mint.publicKey, meta, uri, pair, fb });
     const splitIxs = (await splitTx(mint.publicKey, owner, shares, pair)).instructions;
     // The launch refers to the accounts every launch shares through Janus's lookup table: without it a launch with a
     // first buy and a long name or link is over Solana's 1,232-byte limit.
@@ -256,6 +241,97 @@ async function onLaunch() {
     const late = /blockhash|expired|block height exceeded/i.test(String(e?.message)) ? expiredText(e?.approvedIn ?? 0) : null;
     log(known ? e.message : [late ?? solRefusal(e).replace('trade', 'launch').replace('Nothing was traded', 'Nothing was launched'), errDetail(e)], 'bad');
   } finally { st.busy = false; refresh(); }
+}
+
+// The test run: builds this launch exactly as Launch would, for the connected wallet, and has the network simulate it.
+// Nothing is signed or sent, and nothing is uploaded. The fee split can only be simulated once the coin exists, so
+// it is checked by its size and by Janus's split rules, and its cost is the one measured on mainnet.
+const SPLIT_RENT = 0.003; // SOL: the split's account, paid by the creator; measured on mainnet 2026-12-13 (3 or 4 shares)
+const TX_LIMIT = 1232;
+// Why a simulated step failed, in plain words where the network's answer is a known one.
+const whyFailed = (err, logs) => {
+  const e = JSON.stringify(err), l = (logs ?? []).join('\n');
+  if (/InvalidAccountForFee|AccountNotFound/.test(e)) return 'This wallet has no SOL to pay the network fee.';
+  if (/insufficient lamports|InsufficientFundsForRent|insufficient funds/i.test(e + l)) return 'Not enough SOL in this wallet for this step.';
+  if (/Slippage|TooMuchSolRequired|TooLittleSolReceived/i.test(l)) return 'The price moved during the test. Run it again.';
+  return lastLog(logs) ?? e;
+};
+const lastLog = (logs) => (logs ?? []).filter((l) => /Error Message:|failed|insufficient/i.test(l)).at(-1)?.replace(/^Program log: /, '').slice(0, 180) ?? null;
+
+async function onTestRun() {
+  if (!solWallet.account) return connect();
+  const fb = firstBuy(), ft = feeTo();
+  const miss = [!st.side && 'a side', !$('name').value.trim() && 'a name', !$('symbol').value.trim() && 'a symbol', fb.err && 'the first buy', ft.err && 'the fee wallet'].filter(Boolean);
+  if (miss.length) { log(`For a test run, first fill in ${miss.join(', ')}. The image is not needed.`, 'bad'); return; }
+  $('testrun').disabled = true; $('testrun').textContent = 'Testing…'; $('success').replaceChildren();
+  log('Building the launch and asking the network to simulate it. Nothing is signed or sent…');
+  const owner = new PublicKey(solWallet.account), pair = pairNow(), mint = Keypair.generate().publicKey;
+  const meta = buildMetadata({ name: $('name').value, symbol: $('symbol').value, description: $('desc').value, image: 'pending', side: st.side, socials: st.links });
+  const uri = 'https://' + 'x'.repeat(40) + '.public.blob.vercel-storage.com/sol/' + 'x'.repeat(24) + '.json'; // as long as an upload's link
+  // A stock first buy spends the stock its swap returns, which the wallet does not hold yet: the test checks the swap,
+  // and the create without the buy.
+  const stockBuy = !!(pair.stock && fb.lamports);
+  const { createIxs, swap, budget } = await createParts({ owner, mint, meta, uri, pair, fb, withBuy: !stockBuy });
+  const shares = sharesFor(owner), splitIxs = (await splitTx(mint, owner, shares, pair)).instructions;
+  const table = await lookupTable(), swapLuts = swap ? await lookupTables(st.conn, swap.tables) : [];
+  const [{ blockhash }, bal] = await Promise.all([st.conn.getLatestBlockhash(), st.conn.getBalance(owner)]);
+  const v0 = (ixs, luts = []) => new VersionedTransaction(new TransactionMessage({ payerKey: owner, recentBlockhash: blockhash, instructions: ixs }).compileToV0Message(luts));
+  const steps = [];
+  const sim = async (name, tx, note = null) => {
+    const size = tx.serialize().length;
+    const r = await st.conn.simulateTransaction(tx, { sigVerify: false, replaceRecentBlockhash: true, accounts: { encoding: 'base64', addresses: [owner.toBase58()] } });
+    const after = r.value.accounts?.[0]?.lamports;
+    const ok = !r.value.err && size <= TX_LIMIT;
+    steps.push({ name, ok, size, cost: after == null ? null : (bal - after) / 1e9, why: ok ? note : size > TX_LIMIT ? `Too large: ${size} of ${TX_LIMIT} bytes.` : whyFailed(r.value.err, r.value.logs) });
+  };
+  if (swap) await sim(`Swap SOL into ${pair.symbol} for your first buy`, v0([ComputeBudgetProgram.setComputeUnitLimit({ units: 600_000 }), ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_MICROLAMPORTS }), ...swap.setup, swap.swap, ...swap.cleanup], swapLuts));
+  await sim(fb.lamports && !stockBuy ? 'Create the coin, with your first buy' : 'Create the coin', v0([...budget, ...createIxs], table ? [table] : []),
+    stockBuy ? `Checked without the buy, which spends the ${pair.symbol} the swap returns.` : null);
+  const splitSize = Object.assign(new Transaction().add(...splitIxs), { feePayer: owner, recentBlockhash: blockhash }).serialize({ requireAllSignatures: false, verifySignatures: false }).length;
+  const back = janusSplit({ adminRevoked: true, shareholders: shares }, st.cfg);
+  const ataRent = pair.stock ? (await st.conn.getMinimumBalanceForRentExemption(170)) / 1e9 : 0;
+  steps.push({ name: 'Lock the fee split', ok: splitSize <= TX_LIMIT && !!back, size: splitSize, cost: SPLIT_RENT + ataRent + 0.00001,
+    why: !back ? 'Janus would not recognise this split.' : splitSize > TX_LIMIT ? `Too large: ${splitSize} of ${TX_LIMIT} bytes.`
+      : `${shares.map((x) => `${whoGets(x.address.toBase58(), owner)} ${+(x.shareBps / 100).toFixed(1)}%`).join(' · ')}. Checked by size and Janus’s rules; it can only be simulated once the coin exists. Cost as measured.` });
+  const total = steps.reduce((t, x) => t + (x.cost ?? 0), 0), unknown = steps.some((x) => x.cost == null), have = bal / 1e9, enough = !unknown && have >= total + 0.005, allOk = steps.every((x) => x.ok);
+  const sol = (n) => (n == null ? '?' : +n.toFixed(5) + ' SOL');
+  log(allOk && enough ? 'Test run passed. Nothing was sent.' : allOk ? 'The transactions work, but this wallet is short of SOL. Nothing was sent.' : 'Test run: a step would fail. Nothing was sent.', allOk && enough ? 'ok' : 'bad');
+  $('success').replaceChildren(h('div', { class: 'success' }, h('h3', { text: allOk && enough ? 'Test run: all clear' : 'Test run: fix before launching' }),
+    h('ul', { class: 'testrun' }, steps.map((x) => h('li', {}, h('b', { text: (x.ok ? '✓ ' : '✗ ') + x.name }), h('span', { class: 'mono', text: `${sol(x.cost)} · ${x.size} bytes` }), x.why ? h('small', { text: x.why }) : ''))),
+    h('p', { class: 'note', text: `${unknown ? `At least ${sol(total)}: a failed step’s cost is known only once it passes` : `About ${sol(total)} in all`}, from ${solWallet.name}, which holds ${sol(have)}${enough ? '.' : '. Add SOL: keep about 0.005 SOL more than the launch costs.'} Network fees included. The image upload is not part of the test.` })));
+}
+
+const whoGets = (a, owner) => (a === st.cfg.janus ? 'Janus' : a === st.cfg.burn ? 'Buyback and burn' : a === st.cfg.sideTreasury ? 'Side Treasury'
+  : a === st.cfg.holders ? 'Holders' : a === owner.toBase58() ? 'You' : 'Your fee wallet');
+
+// The fee split's shareholders for a launch by owner (sol-lib janusShares).
+const sharesFor = (owner) => janusShares({ janus: st.cfg.janus, burn: st.cfg.burn, creator: feeTo().address ?? owner.toBase58(),
+  holders: st.cfg.holders ?? null, holderPct: st.cfg.holders ? st.holderPct ?? 0 : 0, treasury: treasuryOn() ? st.cfg.sideTreasury : null }).map((x) => ({ ...x, address: new PublicKey(x.address) }));
+
+// The create step: the create instruction(s), the compute budget, and for a stock pair with a first buy the swap that
+// goes first. With a first buy, the buy rides in the create, so nobody can buy before the creator. A stock pair's first
+// buy is paid in SOL: a swap into the stock goes first, and the buy spends the least that swap can return.
+// Shared by the launch and the test run, so the test checks the very same transactions.
+async function createParts({ owner, mint, meta, uri, pair, fb, withBuy = true }) {
+  const quote = pair.stock ? { quoteMint: new PublicKey(pair.mint), quoteTokenProgram: new PublicKey(pair.program) } : {};
+  const base = { mint, name: meta.name, symbol: meta.symbol, uri, creator: owner, user: owner, mayhemMode: false };
+  let createIxs, swap = null;
+  if (fb.lamports && pair.stock) {
+    const jq = await swapQuote({ inputMint: SOL_MINT, outputMint: pair.mint, amount: fb.lamports.toString(), slippageBps: 100 });
+    const spend = BigInt(jq.otherAmountThreshold);
+    const tokens = BigInt(getBuyTokenAmountFromSolAmount({ ...newCurve(pair), amount: new BN(spend.toString()) }).toString());
+    swap = await swapInstructions(jq, owner);
+    createIxs = withBuy
+      ? await PUMP_SDK.createV2AndBuyV2Instructions({ global: st.pump, ...base, amount: new BN(tokens.toString()), quoteAmount: new BN(spend.toString()), ...quote })
+      : [await PUMP_SDK.createV2Instruction({ ...base, ...quote })];
+  } else if (fb.lamports) {
+    createIxs = await PUMP_SDK.createV2AndBuyInstructions({ global: st.pump, ...base, amount: new BN(fb.tokens.toString()), solAmount: new BN(fb.lamports.toString()) });
+  } else {
+    createIxs = [await PUMP_SDK.createV2Instruction({ ...base, ...quote })];
+  }
+  // We set the priority fee ourselves, so wallets have no reason to edit the transaction.
+  const budget = [ComputeBudgetProgram.setComputeUnitLimit({ units: fb.lamports ? 400_000 : 300_000 }), ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_MICROLAMPORTS })];
+  return { createIxs, swap, budget };
 }
 
 // The optional first buy: SOL typed in, tokens it buys on a fresh curve (fees included), and the share of supply.
@@ -327,7 +403,8 @@ function showDone(mint, meta, sig, splitSig) {
     h('p', { class: 'note', text: `${SIDE_LABEL[st.side]} side · mint ${mint.toBase58()} · fee split locked` }),
     h('div', { class: 'acts' }, h('a', { class: 'btn primary', href: '/coin?mint=' + mint.toBase58(), text: 'Open coin page' }),
       h('a', { class: 'btn', href: ex('tx', sig), target: '_blank', rel: 'noopener', text: 'View launch ↗' }),
-      h('a', { class: 'btn', href: ex('tx', splitSig), target: '_blank', rel: 'noopener', text: 'View fee split ↗' }))));
+      h('a', { class: 'btn', href: ex('tx', splitSig), target: '_blank', rel: 'noopener', text: 'View fee split ↗' }),
+      h('a', { class: 'btn', href: '/check?mint=' + mint.toBase58(), text: 'Check this launch' }))));
 }
 
 // The coin exists but the split did not land. Until it does, the coin is not on the Janus board.
