@@ -162,7 +162,7 @@ function slider(nav) {
   const ind = nav.querySelector('.nav-ind'), links = [...nav.querySelectorAll('a')];
   const home = () => nav.querySelector('a[aria-current=page]');
   const to = (a) => {
-    if (!a) { ind.style.opacity = '0'; return; }
+    if (!a || a === home()) { ind.style.opacity = '0'; for (const l of links) l.classList.remove('lit'); return; }
     ind.style.opacity = '1'; ind.style.width = a.offsetWidth + 'px'; ind.style.transform = `translateX(${a.offsetLeft}px)`;
     for (const l of links) l.classList.toggle('lit', l === a);
   };
