@@ -264,7 +264,7 @@ footer p{margin:0;max-width:62ch;line-height:1.7;opacity:.75}
 footer nav{display:flex;gap:22px;font-family:var(--sans);font-weight:500}footer nav a{text-decoration:none;opacity:.8}footer nav a:hover{opacity:1}
 
 /* reveal */
-.reveal{opacity:0;transform:translateY(12px);transition:opacity .45s ease,transform .45s cubic-bezier(.2,.7,.2,1)}
+.reveal{opacity:0;transform:translateY(12px);transition:opacity .3s ease,transform .3s cubic-bezier(.2,.7,.2,1);transition-delay:0s}
 .reveal.in{opacity:1;transform:none}
 
 /* coin page */
@@ -712,7 +712,7 @@ h1,h2,h3{overflow-wrap:break-word}
 .btn:disabled{transform:none!important;box-shadow:none!important}
 .btn.primary:disabled:hover{background:var(--blue)}
 .stats4 small span::after{content:none}
-.stats4 small,.stats4 small span{font:var(--fs-12) var(--mono);letter-spacing:.04em;text-transform:uppercase}
+.stats4 small,.stats4 small span{font:500 var(--fs-12) var(--mono);letter-spacing:.06em;text-transform:uppercase}
 
 /* $JANUS page */
 .notice-line{border:1.5px solid var(--blue);border-radius:var(--r);padding:16px 20px;margin:0 0 20px;font-size:var(--fs-16);color:var(--ink2)}
@@ -725,12 +725,12 @@ h1,h2,h3{overflow-wrap:break-word}
 .loop{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));counter-reset:l;border-top:1.5px dashed var(--line2);border-bottom:1.5px dashed var(--line2)}
 .loop li{counter-increment:l;padding:30px 26px 30px 0;position:relative}
 .loop li+li{padding-left:26px;border-left:1.5px dashed var(--line2)}
-.loop li::before{content:"0" counter(l) " →";display:block;font:var(--fs-12) var(--mono);letter-spacing:.08em;color:var(--orange);margin-bottom:22px}
+.loop li::before{content:"0" counter(l) " →";display:block;font:500 var(--fs-12) var(--mono);letter-spacing:.06em;color:var(--orange);margin-bottom:22px}
 .loop b{display:block;font:400 var(--fs-40)/1 var(--serif);letter-spacing:-.02em;color:var(--blue)}
 .loop span{display:block;margin-top:10px;color:var(--ink2)}
 .road{list-style:none;margin:0;padding:0;display:grid;gap:0;border-top:1.5px dashed var(--line2)}
 .road li{display:grid;grid-template-columns:90px minmax(0,1fr);gap:4px 24px;padding:20px 0;border-bottom:1.5px dashed var(--line2)}
-.road li span{grid-row:1/3;font:var(--fs-12) var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);padding-top:6px}
+.road li span{grid-row:1/3;font:500 var(--fs-12) var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);padding-top:6px}
 .road li b{font:400 var(--fs-26)/1.1 var(--serif);color:var(--blue)}
 .road li p{margin:0;color:var(--ink2)}
 .road li.now span{color:var(--orange)}
@@ -746,11 +746,11 @@ footer .brand{color:var(--cream)}
 .foot-base{display:flex;justify-content:space-between;gap:10px 30px;flex-wrap:wrap;padding-top:22px;border-top:1px solid rgba(243,238,219,.18);opacity:.7}
 
 /* Nav labels in caps, like the eyebrows */
-.top .navring a span{text-transform:uppercase;letter-spacing:.06em;font-size:var(--fs-12)}
-footer nav a{text-transform:uppercase;letter-spacing:.06em;font-size:var(--fs-12)}
+.top .navring a span{text-transform:uppercase;letter-spacing:.06em;font-size:var(--fs-12);font-weight:500}
+footer nav a{text-transform:uppercase;letter-spacing:.06em;font-size:var(--fs-12);font-weight:500}
 /* Footer: follow on X */
 .foot-x{display:grid;gap:4px;text-align:right;text-decoration:none;color:var(--cream)}
-.foot-x span{font:var(--fs-12) var(--mono);letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+.foot-x span{font:500 var(--fs-12) var(--mono);letter-spacing:.06em;text-transform:uppercase;opacity:.7}
 .foot-x b{font:400 var(--fs-26)/1.1 var(--serif);letter-spacing:-.01em}
 .foot-x:hover b{text-decoration:underline;text-underline-offset:4px}
 @media(max-width:700px){.foot-x{text-align:left}}
@@ -765,7 +765,7 @@ table.trades td{padding:9px 4px;border-bottom:1px solid var(--line2);white-space
 table.trades .n{text-align:right}
 table.trades td.mono{font:var(--fs-12) var(--mono)}
 table.trades a{color:inherit}
-.tside{font:600 var(--fs-12) var(--mono);letter-spacing:.04em;text-transform:uppercase}
+.tside{font:500 var(--fs-12) var(--mono);letter-spacing:.06em;text-transform:uppercase}
 .tside.buy{color:var(--blue)}
 .tside.sell{color:var(--bear)}
 table.trades th:nth-child(4),table.trades td:nth-child(4){padding-left:18px}
@@ -775,10 +775,10 @@ table.trades th:nth-child(4),table.trades td:nth-child(4){padding-left:18px}
 .score-head h2{margin:0;font:400 var(--fs-40)/1 var(--serif);letter-spacing:-.03em;text-wrap:balance}
 .score-head .muted{margin:0}
 .score-tug .tug-end b{font-size:clamp(36px,4vw,52px)}
-.score-tug .tug-end small{display:block;font:var(--fs-12) var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin-top:6px}
+.score-tug .tug-end small{display:block;font:500 var(--fs-12) var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin-top:6px}
 .score-rows{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);margin:26px 0 0;border-top:1px dashed var(--line2)}
 .score-rows>*{margin:0;padding:12px 0;border-bottom:1px dashed var(--line2)}
-.score-rows dt{text-align:center;padding:12px 18px;font:var(--fs-12) var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+.score-rows dt{text-align:center;padding:12px 18px;font:500 var(--fs-12) var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
 .score-rows dt small,.score-rows dd small{display:block;text-transform:none;letter-spacing:0;font:var(--fs-12) var(--sans);color:var(--ink3);margin-top:3px;opacity:.8}
 .score-rows dd{font:500 var(--fs-19) var(--sans);color:var(--ink2);font-variant-numeric:tabular-nums}
 .score-rows dd.bear{text-align:right}
@@ -789,7 +789,7 @@ table.trades th:nth-child(4),table.trades td:nth-child(4){padding-left:18px}
 .score-top span{color:var(--ink3);font-weight:400}
 .score-top .av{flex:none}
 @media(max-width:720px){.score{padding:20px 16px}.score-rows dt{padding:10px 6px;max-width:92px}.score-rows dt small{display:none}.score-rows dd{font-size:var(--fs-14);overflow-wrap:anywhere}.score-tug .tug-end b{font-size:40px}.score-top{display:grid;grid-template-columns:auto;gap:4px;justify-items:start}.score-rows dd.bear .score-top{justify-items:end}}
-.score-k{margin:0 0 6px;font:var(--fs-12) var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink3)}
+.score-k{margin:0 0 6px;font:500 var(--fs-12) var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
 /* Coin page market-cap chart */
 .pc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px 16px;flex-wrap:wrap;margin-bottom:10px}
 .pc-head h3{margin-bottom:6px}
@@ -820,3 +820,17 @@ table.trades td.wrap{white-space:normal;min-width:220px;color:var(--ink2)}
 table.books-w th:nth-child(4),table.books-w td:nth-child(4){padding-left:4px}
 
 .testrun{list-style:none;margin:10px 0 12px;padding:0}.testrun li{display:grid;grid-template-columns:1fr auto;gap:2px 14px;padding:10px 0;border-bottom:1px solid var(--line)}.testrun li span{font:var(--fs-12) var(--mono);color:var(--ink3);font-variant-numeric:tabular-nums}.testrun li small{grid-column:1/-1;color:var(--ink2);font-size:var(--fs-12);line-height:1.45}
+
+/* ============ Round 2 type cleanup ============ */
+/* Empty-state headlines are serif, like the "▲ Bulls" / "Bears ▼" column titles. */
+.claim>b,.founder.empty>b{font:400 var(--fs-26)/1.1 var(--serif);letter-spacing:var(--tr-26)}
+/* Every em is Instrument Serif italic, the vote line's included. */
+.statement p em{font-family:var(--serif);font-style:italic;letter-spacing:var(--tr-26)}
+@media(min-width:900px){.statement p em{letter-spacing:var(--tr-40)}}
+/* Serif tracking: one value per size. (The JANUS wordmark keeps its own spacing: it is the logo.) */
+:root{--tr-hero:-.035em;--tr-68:-.03em;--tr-40:-.02em;--tr-26:-.01em}
+h1,.hero h1,.pagehead h1,.band h2,.ground-num b{letter-spacing:var(--tr-hero)}
+h2,.coinhead h1,.stats4 b,.tug-end b{letter-spacing:var(--tr-68)}
+.step h3,.col-head h2,.col-head h3,.lstep>h3,.pcard h3,.success h3,.facecard h3,.pcell h4 b,.metric b,.tile-fig b,.kv b,.tamt,.tout,.statnum,.loop b,.score-head h2,.pc-val{letter-spacing:var(--tr-40)}
+h3,.empty h3,.card h3,.mkt3 .col-head h3,.cval,.wcard h3,.road li b,.foot-x b{letter-spacing:var(--tr-26)}
+@media(max-width:560px){.stats4 b{letter-spacing:var(--tr-40)}}
