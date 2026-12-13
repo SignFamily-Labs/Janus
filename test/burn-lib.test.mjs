@@ -92,7 +92,8 @@ test('mainnet settings: same keys as devnet, valid addresses, no devnet leftover
   assert.equal(main.net, 'mainnet');
   for (const k of ['janus', 'burn', 'treasury', 'rewards', 'pot']) { new PublicKey(main[k]); assert.notEqual(main[k], dev[k], k + ' is still the devnet wallet'); }
   assert.equal(main.treasury, main.janus); // Janus's 10% lands in the treasury
-  assert.equal(new Set([main.janus, main.burn, main.rewards, main.pot]).size, 4);
+  assert.equal(new Set([main.janus, main.burn, main.rewards, main.pot, main.holders, main.sideTreasury]).size, 6); // each bot wallet is its own
+  for (const k of ['holders', 'sideTreasury']) if (main[k]) new PublicKey(main[k]);
   const live = JSON.parse(fs.readFileSync(new URL('../site/sol.json', import.meta.url)));
   assert.ok([JSON.stringify(main), JSON.stringify(dev)].includes(JSON.stringify(live)), 'site/sol.json must be a copy of sol.mainnet.json or sol.devnet.json');
 });
@@ -108,7 +109,7 @@ test('bot keys: Phantom text or key-file list; status says yes/no only', async (
   assert.equal(keyFrom(''), null);
   assert.throws(() => keyFrom('not a key'), /not readable/);
   const st = botStatus({ CRON_SECRET: 's', BURN_KEY: bs58.encode(k.secretKey) });
-  assert.deepEqual(st, { secret: true, burnKey: 'other-wallet', rewardsKey: 'missing', potKey: 'missing', holdersKey: 'not used', treasuryKey: 'not used', ready: false }); // a key, but not the burn wallet's
+  assert.deepEqual(st, { secret: true, burnKey: 'other-wallet', rewardsKey: 'missing', potKey: 'missing', holdersKey: 'missing', treasuryKey: 'missing', ready: false }); // a key, but not the burn wallet's
   assert.equal(keyFrom('"' + bs58.encode(k.secretKey) + '"').publicKey.toBase58(), k.publicKey.toBase58());
   assert.equal(botStatus({ BURN_KEY: 'word '.repeat(12) }).burnKey, 'phrase');
   assert.equal(botStatus({ BURN_KEY: 'zzzz' }).burnKey, 'unreadable');

@@ -13,5 +13,7 @@ export const SOL_CONFIG = {
   "rewards": "2BamcYdXZz9P7j7mQaWFaf4pN7bRjA3DpGfhhgJMDwJm",
   "pot": "6D4zTsXTvSTsGdQUwwu5aQSJTtbTjq4GtUkx8CmSWiAT",
   "janusMint": null,
-  "team": null
+  "team": null,
+  "holders": "FU8uUQQSUr12FXL3AXYjVyXAYqGR37pGqBvzTMCqkUn2",
+  "sideTreasury": "3RLETxbsLZm1mVHs7629QfREwBAQUos35aoXjaae9Eh3"
 };
