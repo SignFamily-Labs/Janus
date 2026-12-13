@@ -43,7 +43,7 @@ function founderCard(side, c) {
     h('span', { class: 'badge ' + side, text: (bull ? '▲ ' : '▼ ') + title }),
     h('b', { text: bull ? 'The Bulls’ seat is empty.' : 'The Bears’ seat is empty.' }),
     h('span', { text: `The first ${bull ? 'Bull' : 'Bear'} launched on Janus is pinned here as its founder, for good.` }),
-    h('span', { class: 'go', text: 'Claim the seat →' }));
+    h('span', { class: 'go cta', text: 'Be the first →' }));
   return h('a', { class: 'founder ' + side, href: coinHref(c) },
     sideBadge(side, title),
     h('div', { class: 'founder-coin' }, solAvatar(c, 56), h('div', {}, h('b', { text: '$' + c.symbol }), h('span', { text: c.name + (c.launchedAt ? ' · launched ' + fmt.ago(c.launchedAt) : '') }))),

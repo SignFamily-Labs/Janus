@@ -29,7 +29,7 @@
       </div>
       <div class="lstep"><h3><i>ii</i> The coin</h3>
         <div class="fields">
-          <div class="fields two"><label>Name<input id="name" name="name" maxlength="32" autocomplete="off" placeholder="Janus Bull Coin"></label><label>Symbol<input id="symbol" name="symbol" maxlength="11" autocomplete="off" spellcheck="false" placeholder="JBULL"></label></div>
+          <div class="fields two"><label>Name<input id="name" name="name" maxlength="32" autocomplete="off" placeholder="e.g. Janus Bull Coin…"></label><label>Symbol<input id="symbol" name="symbol" maxlength="11" autocomplete="off" spellcheck="false" placeholder="JBULL"></label></div>
           <label>Description<textarea id="desc" name="desc" rows="3" maxlength="440" placeholder="What is it? Why does it exist?"></textarea></label>
           <label class="drop" for="image"><span class="av" id="drop-av">+</span><span><b style="color:var(--ink)">Add an image</b><br><span class="muted fs-14">PNG, JPEG, WebP or GIF, 2 MB max. Fixed at launch.</span></span><input type="file" id="image" name="image" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label>
           <fieldset class="socials"><legend>Links <span class="muted">optional · shown on the coin page and wherever it’s listed</span></legend>
@@ -56,7 +56,7 @@
         <div id="holdersopt" hidden style="margin-top:18px"><div class="note" style="margin-bottom:10px">Share with holders <span class="muted">optional · part of your share, paid to your coin’s holders daily</span></div><div class="chips" id="holderchips" role="group" aria-label="Share with holders"></div></div>
         <div id="treasuryopt" hidden style="margin-top:18px"><label class="note" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="treasury" style="margin-top:3px;width:auto;flex:none;padding:0"><span><b>Side Treasury</b> · <span id="treasurywhat">the 30% builds a treasury of the stock instead of buying back daily. When the stock gains, the gain buys back and burns your coin.</span> <span id="treasurynote" class="muted"></span></span></label></div>
         <label for="feeto" id="feetolabel" style="display:block;margin:18px 0 8px">Send your 60% to another wallet <span class="muted">optional · a Solana address</span></label>
-        <input id="feeto" name="feeto" autocomplete="off" spellcheck="false" placeholder="Leave empty to receive it yourself" aria-describedby="feetonote">
+        <input id="feeto" name="feeto" autocomplete="off" spellcheck="false" placeholder="Solana address, or leave empty…" aria-describedby="feetonote">
         <p class="note" id="feetonote" style="margin-top:8px">Locked at launch like the rest of the split. That wallet sees the coin under My coins and can pay out its fees.</p>
       </div>
       <div class="lstep" style="border:0"><h3><i>v</i> Confirm</h3>
@@ -78,6 +78,6 @@
     </aside>
   </div>
 </main>
-<script type="module" src="app/launch.js?v=15"></script>
+<script type="module" src="app/launch.js?v=16"></script>
 </body>
 </html>

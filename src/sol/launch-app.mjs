@@ -20,6 +20,10 @@ const $ = (id) => document.getElementById(id);
 const st = { cfg: null, side: new URLSearchParams(location.search).get('side'), image: null, pair: 'SOL', busy: false, need: [] };
 
 const log = (msg, kind = '') => { const s = $('status'); s.className = 'status ' + kind; s.replaceChildren(...[].concat(msg)); };
+// A launch step in flight: the button says what is happening (with a spinner) and the status line explains it.
+const step = (label, msg) => { st.step = label; refresh(); log(msg, 'wait'); };
+// A button's busy state: spinner, label, and aria-busy for screen readers.
+const busy = (b, label) => { b.setAttribute('aria-busy', label ? 'true' : 'false'); if (label) b.textContent = label; };
 
 init().catch((e) => { console.error(e); log('Could not load the Solana preview. Reload to try again.', 'bad'); });
 
@@ -33,7 +37,7 @@ async function init() {
   for (const id of ['name', 'symbol', 'desc', 'risk', ...SOCIALS.map((k) => 'soc-' + k)]) $(id).addEventListener('input', refresh);
   $('image').addEventListener('change', (e) => { st.image = e.target.files[0] ?? null; refresh(); });
   $('launch').addEventListener('click', onLaunch);
-  $('testrun').addEventListener('click', () => onTestRun().catch((e) => { console.error(e); log(['The test run could not finish.', errDetail(e)], 'bad'); }).finally(() => { $('testrun').disabled = false; $('testrun').textContent = 'Test run · sends nothing'; }));
+  $('testrun').addEventListener('click', () => onTestRun().catch((e) => { console.error(e); log(['The test run could not finish.', errDetail(e)], 'bad'); }).finally(() => { st.testing = false; busy($('testrun'), null); $('testrun').disabled = st.busy || st.connecting; $('testrun').textContent = 'Test run · sends nothing'; }));
   renderPairs();
   $('firstbuy').addEventListener('input', refresh);
   $('feeto').addEventListener('input', refresh);
@@ -146,7 +150,7 @@ function refresh() {
   for (const b of $('pairs').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.key === st.pair));
   if (st.image !== imgFor) { if (imgUrl) URL.revokeObjectURL(imgUrl); imgUrl = st.image ? URL.createObjectURL(st.image) : null; imgFor = st.image; }
   const nm = $('name').value.trim(), sy = $('symbol').value.trim().replace(/^\$/, '').toUpperCase();
-  for (const id of ['pv-av', 'drop-av']) { const a = $(id); a.replaceChildren(); if (imgUrl) a.append(h('img', { src: imgUrl, alt: '' })); else a.textContent = id === 'pv-av' ? (sy || '?').slice(0, 2) : '+'; }
+  for (const id of ['pv-av', 'drop-av']) { const a = $(id); a.replaceChildren(); if (imgUrl) a.append(h('img', { src: imgUrl, alt: '', width: 96, height: 96 })); else a.textContent = id === 'pv-av' ? (sy || '?').slice(0, 2) : '+'; }
   $('pv-name').textContent = nm || 'Your coin'; $('pv-sym').textContent = '$' + (sy || 'SYMBOL');
   $('pv-side').replaceChildren(st.side ? sideBadge(st.side) : '');
   if (st.side && $('pcard').dataset.side !== st.side) { $('pcard').dataset.side = st.side; $('pface').replaceChildren(coinFace(st.side)); }
@@ -179,13 +183,18 @@ function refresh() {
   st.need = at;
   const b = $('launch');
   // Faded until every field is filled; then it connects a wallet or launches.
-  b.disabled = st.busy || need.length > 0;
-  $('testrun').disabled = st.busy;
-  b.textContent = st.busy ? 'Launching…' : need.length || solWallet.account ? 'Launch coin' : 'Connect wallet to launch';
+  b.disabled = st.busy || st.connecting;
+  b.setAttribute('aria-disabled', String(need.length > 0));
+  if (!st.testing) $('testrun').disabled = st.busy || st.connecting;
+  busy(b, st.busy ? st.step ?? 'Launching…' : st.connecting ? 'Connecting…' : null);
+  if (!st.busy && !st.connecting) b.textContent = need.length || solWallet.account ? 'Launch coin' : 'Connect wallet to launch';
   $('need').textContent = need.length ? 'Still needed: ' + need.join(', ') + (solWallet.account ? '.' : ', then connect a Solana wallet.') : solWallet.account ? `Ready. ${solWallet.name} will ask you to approve.` : 'Everything is filled in. Connect a Solana wallet to launch.';
 }
 
-const connect = () => solConnect(log).then(refresh);
+const connect = async () => {
+  st.connecting = true; refresh(); log('Waiting for your wallet…', 'wait');
+  try { await solConnect(log); } finally { st.connecting = false; refresh(); }
+};
 
 async function onLaunch() {
   if (st.need.length) {
@@ -194,9 +203,9 @@ async function onLaunch() {
     return;
   }
   if (!solWallet.account) return connect();
-  st.busy = true; refresh(); $('success').replaceChildren();
+  st.busy = true; st.step = 'Uploading…'; refresh(); $('success').replaceChildren();
   try {
-    log('Uploading the image and details…');
+    log('Uploading the image and details…', 'wait');
     const image = await toDataUrl(st.image);
     const meta = buildMetadata({ name: $('name').value, symbol: $('symbol').value, description: $('desc').value, image: 'pending', side: st.side, socials: st.links });
     const up = await fetch(st.cfg.upload, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image, meta }) });
@@ -205,7 +214,7 @@ async function onLaunch() {
 
     const pair = pairNow();
     const fb = firstBuy();
-    log(`Building the launch. ${solWallet.name} will ask you to approve ${pair.stock && fb.lamports ? 'three' : 'two'} transactions at once…`);
+    step('Confirm in wallet…', `Building the launch. ${solWallet.name} will ask you to approve ${pair.stock && fb.lamports ? 'three' : 'two'} transactions at once…`);
     const mint = Keypair.generate();
     const owner = new PublicKey(solWallet.account);
     const shares = sharesFor(owner);
@@ -226,16 +235,16 @@ async function onLaunch() {
     // The wallet signs first, then the new coin's key. Wallets such as Phantom may add a priority fee while
     // signing, which changes the transaction; a coin signature made before that would no longer match.
     const { signed, bh } = await signFresh(st.conn, build, (txs) => solWallet.signAll(txs),
-      (secs) => log(`That approval took ${Math.round(secs)} seconds, longer than the network allows. Approve once more in ${solWallet.name}, right away.`));
+      (secs) => step('Approve once more…', `That approval took ${Math.round(secs)} seconds, longer than the network allows. Approve once more in ${solWallet.name}, right away.`));
     const [signedSwap, walletCreate, signedSplit] = swap ? signed : [null, ...signed];
     // Wallets hand back their own copy of the transaction (Phantom uses its own library), so rebuild it as ours
     // from its bytes before adding the coin's signature. Keeps the wallet's signature and any edits it made.
     const signedCreate = ownCopy(walletCreate);
     if (signedCreate instanceof VersionedTransaction) signedCreate.sign([mint]); else signedCreate.partialSign(mint);
-    if (signedSwap) { log(`Swapping your SOL into ${pair.symbol}…`); await sendOk(signedSwap, bh); }
-    log('Creating the coin…');
+    if (signedSwap) { step('Swapping…', `Swapping your SOL into ${pair.symbol}. Waiting for the network to confirm…`); await sendOk(signedSwap, bh); }
+    step('Creating coin…', 'Creating the coin. Waiting for the network to confirm…');
     const sig = await sendOk(signedCreate, bh);
-    log('Locking the fee split…');
+    step('Locking split…', 'Coin confirmed. Locking the fee split. Waiting for the network to confirm…');
     let splitSig = null;
     try { splitSig = await sendOk(signedSplit, bh); }
     catch (e) { console.error(e); showRetry(mint.publicKey, owner, shares, meta, sig, pair); return; }
@@ -245,7 +254,7 @@ async function onLaunch() {
     const known = /Image|Name|Symbol|side|upload/i.test(e.message);
     const late = /blockhash|expired|block height exceeded/i.test(String(e?.message)) ? expiredText(e?.approvedIn ?? 0) : null;
     log(known ? e.message : [late ?? solRefusal(e).replace('trade', 'launch').replace('Nothing was traded', 'Nothing was launched'), errDetail(e)], 'bad');
-  } finally { st.busy = false; refresh(); }
+  } finally { st.busy = false; st.step = null; refresh(); }
 }
 
 // The test run: builds this launch exactly as Launch would, for the connected wallet, and has the network simulate it.
@@ -268,8 +277,8 @@ async function onTestRun() {
   const fb = firstBuy(), ft = feeTo();
   const miss = [!st.side && 'a side', !$('name').value.trim() && 'a name', !$('symbol').value.trim() && 'a symbol', fb.err && 'the first buy', ft.err && 'the fee wallet'].filter(Boolean);
   if (miss.length) { log(`For a test run, first fill in ${miss.join(', ')}. The image is not needed.`, 'bad'); return; }
-  $('testrun').disabled = true; $('testrun').textContent = 'Testing…'; $('success').replaceChildren();
-  log('Building the launch and asking the network to simulate it. Nothing is signed or sent…');
+  st.testing = true; $('testrun').disabled = true; busy($('testrun'), 'Testing…'); $('success').replaceChildren();
+  log('Building the launch and asking the network to simulate it. Nothing is signed or sent…', 'wait');
   const owner = new PublicKey(solWallet.account), pair = pairNow(), mint = Keypair.generate().publicKey;
   const meta = buildMetadata({ name: $('name').value, symbol: $('symbol').value, description: $('desc').value, image: 'pending', side: st.side, socials: st.links });
   const uri = 'https://' + 'x'.repeat(40) + '.public.blob.vercel-storage.com/sol/' + 'x'.repeat(24) + '.json'; // as long as an upload's link
@@ -417,14 +426,14 @@ function showRetry(mint, owner, shares, meta, sig, pair) {
   log('The coin was created, but the fee split did not save. Finish setup to list it on Janus.', 'bad');
   const btn = h('button', { class: 'btn primary', type: 'button', text: 'Finish setup' });
   btn.addEventListener('click', async () => {
-    btn.disabled = true; btn.textContent = 'Confirm in wallet…';
+    btn.disabled = true; busy(btn, 'Confirm in wallet…'); log('Approve the fee split in your wallet…', 'wait');
     try {
       const ixs = (await splitTx(mint, owner, shares, pair)).instructions;
       const { signed: [signed], bh } = await signFresh(st.conn, ({ blockhash }) => [Object.assign(new Transaction().add(...ixs), { feePayer: owner, recentBlockhash: blockhash })],
-        (txs) => solWallet.signAll(txs), () => { btn.textContent = 'Approve once more…'; });
-      btn.textContent = 'Saving…';
+        (txs) => solWallet.signAll(txs), () => { busy(btn, 'Approve once more…'); });
+      busy(btn, 'Saving…'); log('Saving the fee split. Waiting for the network to confirm…', 'wait');
       showDone(mint, meta, sig, await sendOk(signed, bh));
-    } catch (e) { console.error(e); log(solRefusal(e).replace('The trade did not go through. Nothing was traded.', 'The fee split did not save.'), 'bad'); btn.disabled = false; btn.textContent = 'Finish setup'; }
+    } catch (e) { console.error(e); log(solRefusal(e).replace('The trade did not go through. Nothing was traded.', 'The fee split did not save.'), 'bad'); btn.disabled = false; busy(btn, null); btn.textContent = 'Finish setup'; }
   });
   $('success').replaceChildren(h('div', { class: 'success' }, h('h3', { text: `$${meta.symbol} needs one more step` }),
     h('p', { class: 'note', text: `Mint ${mint.toBase58()}. Lock the fee split to list it on the Janus board.` }),

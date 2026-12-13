@@ -122,7 +122,7 @@ const el = {};
 function render() {
   const c = st.coin, side = c.side;
   const av = h('span', { class: 'av', style: 'width:76px;height:76px' });
-  if (c.image) av.append(h('img', { src: c.image, alt: '', referrerpolicy: 'no-referrer' })); else av.textContent = c.symbol.slice(0, 2);
+  if (c.image) av.append(h('img', { src: c.image, alt: '', width: 84, height: 84, referrerpolicy: 'no-referrer' })); else av.textContent = c.symbol.slice(0, 2);
   el.stats = h('div', { class: 'card' });
   el.holders = h('div', { class: 'card' }, h('h3', { text: 'Top holders' }), h('p', { class: 'note', text: 'Loading…' }));
   el.trades = h('div', { class: 'card' }, h('h3', { text: 'Trades' }), h('p', { class: 'note', text: 'Loading…' }));

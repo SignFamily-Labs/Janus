@@ -67,7 +67,7 @@ export const changeClass = (n) => (n > 0 ? 'up' : n < 0 ? 'down' : '');
 export function avatar(t, size) {
   const box = h('span', { class: 'av' });
   if (size) { box.style.width = box.style.height = size + 'px'; }
-  if (typeof t.imageUrl === 'string' && t.imageUrl.startsWith(API + '/')) box.append(h('img', { src: t.imageUrl, alt: '', loading: 'lazy' }));
+  if (typeof t.imageUrl === 'string' && t.imageUrl.startsWith(API + '/')) box.append(h('img', { src: t.imageUrl, alt: '', width: 40, height: 40, loading: 'lazy' }));
   else box.textContent = (t.symbol ?? '?').slice(0, 2).toUpperCase();
   return box;
 }
