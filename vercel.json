@@ -13,6 +13,17 @@
       "source": "/sol-coin",
       "destination": "/coin",
       "permanent": false
+    },
+    {
+      "source": "/((?!soon/|favicon\\.svg).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "janusmarkets.fun"
+        }
+      ],
+      "destination": "/soon/",
+      "permanent": false
     }
   ],
   "crons": [
@@ -111,28 +122,6 @@
     {
       "path": "/api/sol/burn-run",
       "schedule": "0 23 * * *"
-    }
-  ],
-  "rewrites": [
-    {
-      "source": "/((?!soon/|favicon\\.svg).*)",
-      "has": [
-        {
-          "type": "host",
-          "value": "janusmarkets.fun"
-        }
-      ],
-      "destination": "/soon/index.html"
-    },
-    {
-      "source": "/((?!soon/|favicon\\.svg).*)",
-      "has": [
-        {
-          "type": "host",
-          "value": "www.janusmarkets.fun"
-        }
-      ],
-      "destination": "/soon/index.html"
     }
   ]
 }
